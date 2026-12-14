@@ -17,7 +17,10 @@ func sampleCompanion() CompanionRecord {
 			},
 			{ID: "potion", Code: "hp1", Width: 1, Height: 1, Container: "inventory", X: 1, Y: 2},
 		},
-		Skills: []CompanionSkill{{ID: 98, Level: 1}},
+		Skills:     []CompanionSkill{{ID: 98, Level: 1}, {ID: 106, Level: 2}},
+		Mana:       12,
+		MaxMana:    25,
+		ActiveAura: 98,
 	}
 }
 
@@ -56,7 +59,7 @@ func TestCompanionProfileRoundTripPreservesGearAndStats(t *testing.T) {
 	if len(got.Items) != 2 || got.Items[0].Slot != "head" || got.Items[1].Container != "inventory" || got.Items[1].X != 1 {
 		t.Fatalf("restored gear = %#v", got.Items)
 	}
-	if got.Class != "Paladin" || !got.Alive || len(got.Skills) != 1 || got.Skills[0].ID != 98 {
+	if got.Class != "Paladin" || !got.Alive || len(got.Skills) != 2 || got.Skills[1].ID != 106 || got.Mana != 12 || got.ActiveAura != 98 {
 		t.Fatalf("restored hireling progress = %#v", got)
 	}
 

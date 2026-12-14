@@ -11,11 +11,12 @@ make play-combat-lab
 ```
 
 - **F7** hires the Paladin beside you. A second press does nothing while that merc exists, including while it is dead.
-- **F9** opens the merc screen: every body slot, a 10 by 4 backpack beside the panel, skill buttons, and Revive.
+- **F9** opens the merc screen: every body slot, a 10 by 4 backpack, the three Paladin skill tabs, and Revive.
 - **F8** still gives the nearest dropped item if it is within pickup range. Drops closer to the merc than to you are picked up on their own. A free body slot is filled before the backpack.
 - The body is the Paladin player composite (`PA`), including equipped weapon and armor layers when those items carry a composite recipe.
-- It follows, leashes, and melee-attacks hostiles. Might, once learned, stays active and raises its physical damage. Sacrifice adds flat damage to that same attack.
-- Level 1 starts with one skill point. Each attack request grants 1 experience. Every `100 * current level` experience raises the level and grants another point.
+- It follows, leashes, and attacks. The skill list is every `charclass=pal` row in `skills.txt`, placed by `skilldesc.txt` `SkillPage` / `SkillRow` / `SkillColumn`. Prerequisites are `reqskill1`–`reqskill3`. The next point requires hireling level at least `reqlevel` plus points already in that skill, and hard points stop at `maxlvl` or 20. One unspent point is granted per level, including level 1.
+- The highest-level offensive aura stays active. `companion.select_aura` pins another learned offensive aura. The highest-level combat attack (Zeal, Smite, Holy Bolt, Blessed Hammer, and the rest of that tab) replaces the basic swing when mana can pay `mana` + `lvlmana`. Otherwise it swings for free. Each attack also grants 1 experience. The next level costs `100 * current level`.
+- Mana is a hireling pool. Maximum is `15 + 5 * level`, and 1 point returns each think. That is not the Paladin energy formula.
 - **Revive** on the merc screen costs `level * 100` of the player's carried gold. Death keeps the entity, gear, skills, and saved record. The body is hidden until revived.
 - Quit the client to write the local profile. The next launch restores class, level, experience, skills, stats, equipment, backpack, and alive/dead.
 
@@ -25,7 +26,7 @@ The profile field is `characters[].companions`. One record is the merc.
 
 | Concern | Where |
 | --- | --- |
-| Follow, leash, pickup, Might and Sacrifice numbers | `lua/d2legacy/companions/` |
+| Follow, leash, pickup, skill tree and stand-in effects | `lua/d2legacy/companions/` |
 | Spawn, give, item move, skill point, revive | `commands/companion.lua` |
 | Gear projection and per-tick behavior | `systems/companion.lua` |
 | Death keeps the merc instead of a normal corpse | `systems/monster_death.lua` |
@@ -39,8 +40,12 @@ Lua decides policy. Go stores generic steering and the durable record.
 ## Gaps
 
 - No town hireling NPC and no Kashya dialogue. F7 hires; F9 revives for gold.
-- The skill tree is two Paladin skills, not Skills.txt. Might does not buff the player. There is no mana cost.
-- Kill experience is not granted yet. Level changes when `experience` crosses the threshold.
+- Skill *effects* are stand-ins. The tree, prerequisites, and saved levels are real.
+  - Combat attacks (Sacrifice, Smite, Holy Bolt, Zeal, Charge, Vengeance, Blessed Hammer, Conversion, Fist of the Heavens) spend mana and add flat damage. They do not fire missiles, stun, charge, or convert.
+  - Holy Shield is learned as a combat-tab aura and only adds the defensive stand-in.
+  - Offensive auras (Might through Conviction) add 10% physical damage per level on the hireling. They do not buff the player or pulse.
+  - Defensive auras (Prayer through Salvation) add 2 defense per level. They do not heal, resist, redeem, or meditate.
+- Experience comes from attacks, not from kills.
 - The original four-slot `hireling` container is not what this screen edits. Equipment uses the shared `equipment` container so every body slot and the player composite stay consistent. The backpack uses `inventory` on the merc's own layout.
 - Dead mercs are not drawn. A Paladin death animation was not wired.
 - The graphical client was not exercised here. F9's panel needs game art; headless tests cover the commands the buttons submit.

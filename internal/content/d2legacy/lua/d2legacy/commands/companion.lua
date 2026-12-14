@@ -290,6 +290,30 @@ function M.apply_allocate(command)
     end
 end
 
+function M.validate_aura(command)
+    local payload = command.payload or {}
+    assert(type(payload.skill_id) == "number", "hireling aura is required")
+end
+
+function M.apply_aura(command)
+    local companions = owned(command.player)
+    if #companions == 0 then
+        return
+    end
+    local hireling = companions[1]
+    local sheet = ecs.get(hireling, "d2legacy.companion")
+    local skill_id = command.payload.skill_id
+    if skill_id == 0 then
+        sheet:set("active_aura", 0)
+        return
+    end
+    local skill = skills.skill(skill_id)
+    local levels = skill_levels(hireling)
+    if skill and skill.offensive and (levels[skill_id] or 0) > 0 then
+        sheet:set("active_aura", skill_id)
+    end
+end
+
 function M.validate_revive(command)
     assert(type(command.payload or {}) == "table", "hireling revive payload is required")
 end
@@ -396,6 +420,12 @@ function M.register()
         authorities = { "player" },
         validate = M.validate_allocate,
         apply = M.apply_allocate,
+    })
+    commands.register({
+        kind = "companion.select_aura",
+        authorities = { "player" },
+        validate = M.validate_aura,
+        apply = M.apply_aura,
     })
     commands.register({
         kind = "companion.revive",

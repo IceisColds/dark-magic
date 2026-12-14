@@ -24,6 +24,9 @@ type CompanionRecord struct {
 	Level        int              `json:"level"`
 	Experience   int              `json:"experience"`
 	Alive        bool             `json:"alive"`
+	Mana         int              `json:"mana"`
+	MaxMana      int              `json:"max_mana"`
+	ActiveAura   int              `json:"active_aura"`
 	HealthRaw    int              `json:"health_raw"`
 	MaxHealthRaw int              `json:"max_health_raw"`
 	Strength     int              `json:"strength"`
@@ -100,7 +103,8 @@ func validateCompanion(record CompanionRecord) error {
 		return fmt.Errorf("%w: companion name is invalid", ErrProfile)
 	}
 
-	if record.Level < 1 || record.Experience < 0 || record.HealthRaw < 0 || record.MaxHealthRaw < record.HealthRaw {
+	if record.Level < 1 || record.Experience < 0 || record.HealthRaw < 0 || record.MaxHealthRaw < record.HealthRaw ||
+		record.Mana < 0 || record.MaxMana < record.Mana || record.ActiveAura < 0 {
 		return fmt.Errorf("%w: companion vitals are invalid", ErrProfile)
 	}
 

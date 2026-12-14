@@ -1,6 +1,7 @@
 local test = require("d2legacy.tests/v1")
 
 local fixtures = require("d2legacy.tests.support.fixtures")
+local skill_records = require("d2legacy.companions.skill_fixture")
 
 local function companion()
     local ecs = require("engine.ecs/v1")
@@ -20,6 +21,7 @@ return test.suite({
     name = "companion behavior",
     profile = "authority",
     tier = "fast",
+    records = skill_records.authority_records,
     cases = {
         test.case("a_spawned_companion_follows_until_it_is_beside_the_player", {
             enter_player(),
@@ -336,13 +338,14 @@ return test.suite({
                 local sheet = ecs.get(actor, "d2legacy.companion")
                 test.expect(sheet:get("alive")):is_true()
                 test.expect(ecs.get(actor, "d2legacy.monster.stats"):get("health")):equals(40 * 256)
+                sheet:set("level", 6)
             end),
             test.submit({
                 tick = 5,
                 sequence = 3,
                 player = "alice",
                 kind = "companion.allocate_skill",
-                payload = { skill_id = 98 },
+                payload = { skill_id = 102 },
             }),
             test.step(1),
             test.run(function()
@@ -351,13 +354,104 @@ return test.suite({
                 local found = 0
                 for _, entity in ipairs(ecs.query({ all = { "d2legacy.hireling.skill" } })) do
                     local skill = ecs.get(entity, "d2legacy.hireling.skill")
-                    if skill:get("owner"):id() == actor:id() and skill:get("skill_id") == 98 then
+                    if skill:get("owner"):id() == actor:id() and skill:get("skill_id") == 102 then
                         found = skill:get("level")
                     end
                 end
                 test.expect(found):equals(1)
                 test.expect(ecs.get(actor, "d2legacy.monster.stats"):get("physical_min"))
                     :equals(math.floor(256 * 110 / 100))
+            end),
+        }),
+        test.case("a_learned_attack_replaces_the_basic_swing_when_mana_allows", {
+            enter_player(),
+            test.step(1),
+            test.submit({
+                tick = 2,
+                sequence = 1,
+                player = "alice",
+                kind = "companion.spawn",
+                payload = {},
+            }),
+            test.step(1),
+            test.run(function()
+                local ecs = require("engine.ecs/v1")
+                local actor = companion()
+                ecs.get(actor, "d2legacy.companion"):set("level", 13)
+                ecs.get(actor, "d2legacy.companion"):set("mana", 20)
+            end),
+            test.submit({
+                tick = 3,
+                sequence = 2,
+                player = "alice",
+                kind = "companion.allocate_skill",
+                payload = { skill_id = 96 },
+            }),
+            test.step(1),
+            test.submit({
+                tick = 4,
+                sequence = 3,
+                player = "alice",
+                kind = "companion.allocate_skill",
+                payload = { skill_id = 106 },
+            }),
+            test.step(1),
+            test.submit({
+                tick = 5,
+                sequence = 4,
+                player = "alice",
+                kind = "companion.allocate_skill",
+                payload = { skill_id = 106 },
+            }),
+            test.step(1),
+            test.run(function()
+                local ecs = require("engine.ecs/v1")
+                local actor = companion()
+                local position = ecs.get(actor, "d2legacy.world.position")
+                ecs.get(actor, "d2legacy.companion"):set("mana", 20)
+                ecs.create({
+                    ["d2legacy.monster.identity"] = {
+                        spawn_id = "zeal-target",
+                        definition_id = "target",
+                        base_id = "",
+                        graphics_id = "",
+                        seed = "1",
+                        treasure_class = "",
+                    },
+                    ["d2legacy.monster.stats"] = {
+                        level = 1,
+                        spawn_player_count = 1,
+                        health = 4096,
+                        max_health = 4096,
+                        defense = 0,
+                        attack_rating = 0,
+                        physical_min = 0,
+                        physical_max = 0,
+                        experience = 0,
+                        drain_percent = 0,
+                    },
+                    ["d2legacy.monster.type_flags"] = { demon = false, low_undead = false, high_undead = false },
+                    ["d2legacy.world.position"] = { x = position:get("x") + 0.5, y = position:get("y") },
+                    ["d2legacy.world.location"] = { act = 1, level_id = 1 },
+                    ["d2legacy.world.collider"] = { radius = 1 },
+                    ["d2legacy.world.occupancy"] = { blocks_movement = true },
+                    ["d2legacy.world.selectable"] = {
+                        id = "monster:zeal-target",
+                        kind = "hostile",
+                        label = "Target",
+                        owner = "",
+                        radius = 1,
+                        priority = 1,
+                    },
+                    ["d2legacy.world.stationary"] = {},
+                })
+            end),
+            test.step(1),
+            test.run(function()
+                local ecs = require("engine.ecs/v1")
+                local sheet = ecs.get(companion(), "d2legacy.companion")
+                test.expect(sheet:get("attack_skill")):equals(106)
+                test.expect(sheet:get("mana") < 20):is_true()
             end),
         }),
     },

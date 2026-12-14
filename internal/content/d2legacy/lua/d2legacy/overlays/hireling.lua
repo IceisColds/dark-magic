@@ -67,32 +67,42 @@ return {
         })
 
         self.status = text.create(self.root, "disabled", "Paladin hireling", screen.x + 16, screen.y + 8, width - 32)
-        for index, skill in ipairs(skills.tree) do
-            local skill_id = skill.id
-            button.create(
-                self.root,
-                self.controls,
-                "skill-" .. skill_id,
-                {
+        local page_name = { "Combat", "Offensive auras", "Defensive auras" }
+        local shown = { 0, 0, 0 }
+        for _, skill in ipairs(skills.tree()) do
+            local page = skill.page
+            if page >= 1 and page <= 3 then
+                shown[page] = shown[page] + 1
+                local skill_id = skill.id
+                local label = skill.name
+                button.create(self.root, self.controls, "skill-" .. skill_id, {
                     sheet = "data/global/ui/PANEL/buysellbtn.DC6",
                     palette = "sky",
                     up_frame = 10,
                     down_frame = 11,
-                    x = screen.x + width + 16,
-                    y = screen.y + 180 + (index - 1) * 36,
-                    width = 32,
-                    height = 32,
-                    label = skill.name,
-                },
-                skill.name,
-                {
+                    x = screen.x + width + 8 + (page - 1) * 150,
+                    y = screen.y + 36 + shown[page] * 22,
+                    width = 28,
+                    height = 20,
+                    label = label,
+                }, label, {
                     layer = "modal",
                     show_label = true,
                     on_activate = function()
                         hireling_items.allocate(skill_id)
                     end,
-                }
-            )
+                })
+                if shown[page] == 1 then
+                    text.create(
+                        self.root,
+                        "disabled",
+                        page_name[page],
+                        screen.x + width + 8 + (page - 1) * 150,
+                        screen.y + 16,
+                        140
+                    )
+                end
+            end
         end
         button.create(
             self.root,

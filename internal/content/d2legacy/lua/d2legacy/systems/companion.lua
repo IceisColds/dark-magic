@@ -149,14 +149,20 @@ function M.register()
                         stats:set("level", level)
                     end
                     local weapon, armor = equipped(entities, layout_for(entities, sheet:get("durable_id")))
-                    local percent, bonus = skills.effects(skill_levels(entities, companion))
+                    local learned = skill_levels(entities, companion)
+                    local modifiers = skills.modifiers(learned, sheet:get("active_aura"))
+                    local max_mana = 15 + sheet:get("level") * 5
+                    sheet:set("max_mana", max_mana)
+                    if sheet:get("alive") and sheet:get("mana") < max_mana then
+                        sheet:set("mana", math.min(max_mana, sheet:get("mana") + 1))
+                    end
                     local minimum = weapon and weapon:get("physical_min") or sheet:get("base_attack_min")
                     local maximum = weapon and weapon:get("physical_max") or sheet:get("base_attack_max")
-                    minimum = math.floor(minimum * (100 + percent) / 100) + bonus
-                    maximum = math.floor(maximum * (100 + percent) / 100) + bonus
+                    minimum = math.floor(minimum * (100 + modifiers.damage_percent) / 100)
+                    maximum = math.floor(maximum * (100 + modifiers.damage_percent) / 100)
                     local range = weapon and weapon:get("range") or sheet:get("base_attack_range")
                     local rating = sheet:get("base_attack_rating") + (weapon and weapon:get("attack_rating") or 0)
-                    stats:set("defense", sheet:get("base_defense") + armor)
+                    stats:set("defense", sheet:get("base_defense") + armor + modifiers.defense_bonus)
                     stats:set("attack_rating", rating)
                     stats:set("physical_min", minimum)
                     stats:set("physical_max", maximum)
@@ -187,6 +193,7 @@ function M.register()
                 "d2legacy.world.selectable",
                 "d2legacy.item.identity",
                 "d2legacy.items.layout",
+                "d2legacy.hireling.skill",
             },
             none = { "d2legacy.world.inactive" },
         },
@@ -200,12 +207,15 @@ function M.register()
             "d2legacy.monster.stats",
             "d2legacy.player.vitals",
             "d2legacy.combat.melee_profile",
+            "d2legacy.hireling.skill",
             "d2legacy.item.identity",
             "d2legacy.item.placement",
             "d2legacy.items.layout",
         },
         write = {
             "d2legacy.companion",
+            "d2legacy.combat.melee_profile",
+            "d2legacy.monster.stats",
             "d2legacy.world.velocity",
             "d2legacy.world.position",
             "d2legacy.world.location",
@@ -291,6 +301,20 @@ function M.register()
                                     sheet:set("state", "attack")
                                     sheet:set("target_id", facts.id)
                                     sheet:set("experience", sheet:get("experience") + 1)
+                                    local learned = skill_levels(entities, companion)
+                                    local attack, attack_level = skills.attack_skill(learned)
+                                    local cost = skills.mana_cost(attack, attack_level)
+                                    if attack and sheet:get("mana") >= cost then
+                                        sheet:set("mana", sheet:get("mana") - cost)
+                                        sheet:set("attack_skill", attack.id)
+                                        local bonus = attack_level * 64
+                                        profile:set("physical_min", profile:get("physical_min") + bonus)
+                                        profile:set("physical_max", profile:get("physical_max") + bonus)
+                                        stats:set("physical_min", stats:get("physical_min") + bonus)
+                                        stats:set("physical_max", stats:get("physical_max") + bonus)
+                                    else
+                                        sheet:set("attack_skill", 0)
+                                    end
                                     stop(velocity)
                                     structural:set(companion, "d2legacy.combat.basic_attack_request", {
                                         target_id = facts.id,
