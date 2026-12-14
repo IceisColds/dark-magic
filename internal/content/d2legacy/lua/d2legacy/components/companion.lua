@@ -14,7 +14,10 @@ function M.register()
             { name = "durable_id", type = "string" },
             { name = "name", type = "string" },
             { name = "player_id", type = "string" },
+            { name = "class_name", type = "string" },
             { name = "level", type = "i64" },
+            { name = "experience", type = "i64" },
+            { name = "alive", type = "bool" },
             { name = "strength", type = "i64" },
             { name = "dexterity", type = "i64" },
             { name = "base_defense", type = "i64" },
@@ -32,6 +35,14 @@ function M.register()
             { name = "target_id", type = "string" },
             { name = "next_think_tick", type = "i64" },
             { name = "think_interval", type = "i64" },
+        },
+    })
+    ecs.component({
+        name = "d2legacy.hireling.skill",
+        fields = {
+            { name = "owner", type = "entity" },
+            { name = "skill_id", type = "i64" },
+            { name = "level", type = "i64" },
         },
     })
 end

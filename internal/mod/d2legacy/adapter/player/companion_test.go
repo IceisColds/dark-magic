@@ -31,7 +31,7 @@ func TestProjectCharacterKeepsSavedCompanionWhenNoneIsLive(t *testing.T) {
 	baseline := d2save.Character{
 		ID: "character", Name: "Old", Class: "Amazon", Level: 1,
 		Companions: []d2save.CompanionRecord{{
-			DurableID: "companion:player", Name: "Ash", Level: 2,
+			DurableID: "hireling:player", Name: "Ash", Class: "Paladin", Level: 2, Alive: true,
 			HealthRaw: 100, MaxHealthRaw: 200, AttackRange: 1.5,
 		}},
 	}
@@ -82,7 +82,8 @@ func TestProjectCompanionsReadsSheetAndEquipment(t *testing.T) {
 	}
 
 	got := records[0]
-	if got.Name != "Ash" || got.HealthRaw != 20*256 || got.Defense != 18 || got.AttackRating != 44 || got.AttackMinRaw != 256 {
+	if got.Name != "Ash" || got.Class != "Paladin" || !got.Alive || got.Experience != 100 ||
+		got.HealthRaw != 20*256 || got.Defense != 18 || got.AttackRating != 44 || got.AttackMinRaw != 256 {
 		t.Fatalf("sheet used resolved combat totals: %#v", got)
 	}
 
@@ -103,7 +104,7 @@ func TestEntrySourceRestoresSavedCompanionAfterEntry(t *testing.T) {
 	character := d2save.Character{
 		ID: "hero", Name: "Hero", Class: "Amazon", Level: 1,
 		Companions: []d2save.CompanionRecord{{
-			DurableID: "companion:player", Name: "Ash", Level: 1,
+			DurableID: "hireling:player", Name: "Ash", Class: "Paladin", Level: 1, Alive: true,
 			HealthRaw: 256, MaxHealthRaw: 256, AttackRange: 1.5,
 		}},
 	}
@@ -131,8 +132,11 @@ func companionSheet(entity uint64) gameecs.ComponentSnapshot {
 	return mixedComponent(entity, "d2legacy.companion", []mixedField{
 		{"durable_id", akara.FieldString, strValue("companion:player")},
 		{"name", akara.FieldString, strValue("Ash")},
+		{"class_name", akara.FieldString, strValue("Paladin")},
 		{"player_id", akara.FieldString, strValue("player")},
 		{"level", akara.FieldInt64, intValue(2)},
+		{"experience", akara.FieldInt64, intValue(100)},
+		{"alive", akara.FieldBool, boolValue(true)},
 		{"strength", akara.FieldInt64, intValue(30)},
 		{"dexterity", akara.FieldInt64, intValue(28)},
 		{"base_defense", akara.FieldInt64, intValue(18)},
@@ -178,6 +182,10 @@ func mixedComponent(entity uint64, name string, fields []mixedField) gameecs.Com
 	}
 
 	return component
+}
+
+func boolValue(value bool) gameecs.ValueSnapshot {
+	return gameecs.ValueSnapshot{Bool: &value}
 }
 
 func strValue(value string) gameecs.ValueSnapshot {

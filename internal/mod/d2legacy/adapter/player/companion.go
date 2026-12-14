@@ -88,8 +88,11 @@ func companionRecord(
 	record := d2save.CompanionRecord{
 		DurableID:    stringField(fields, "durable_id"),
 		Name:         stringField(fields, "name"),
+		Class:        stringField(fields, "class_name"),
 		PlayerID:     stringField(fields, "player_id"),
 		Level:        int(intField(fields, "level")),
+		Experience:   int(intField(fields, "experience")),
+		Alive:        boolField(fields, "alive"),
 		HealthRaw:    int(intField(stats, "health")),
 		MaxHealthRaw: int(intField(stats, "max_health")),
 		Strength:     int(intField(fields, "strength")),
@@ -100,6 +103,7 @@ func companionRecord(
 		AttackMaxRaw: int(intField(fields, "base_attack_max")),
 		AttackRange:  floatField(fields, "base_attack_range"),
 		Items:        companionItems(snapshot, stringField(identity, "id")),
+		Skills:       companionSkills(snapshot, entity),
 	}
 
 	return record, nil
@@ -191,6 +195,29 @@ func companionItems(snapshot gameecs.Snapshot, ownerID string) []d2save.Companio
 	})
 
 	return items
+}
+
+func companionSkills(snapshot gameecs.Snapshot, owner uint64) []d2save.CompanionSkill {
+	component, found := findComponent(snapshot, "d2legacy.hireling.skill")
+	if !found {
+		return nil
+	}
+
+	var skills []d2save.CompanionSkill
+	for _, instance := range component.Instances {
+		fields, ok := findInstance(component, instance.Entity)
+		if !ok || entityField(fields, "owner") != owner || intField(fields, "level") <= 0 {
+			continue
+		}
+		skills = append(skills, d2save.CompanionSkill{
+			ID:    int(intField(fields, "skill_id")),
+			Level: int(intField(fields, "level")),
+		})
+	}
+	sort.Slice(skills, func(left, right int) bool {
+		return skills[left].ID < skills[right].ID
+	})
+	return skills
 }
 
 // CompanionRestoreCommand encodes one trusted reload of the saved companions.

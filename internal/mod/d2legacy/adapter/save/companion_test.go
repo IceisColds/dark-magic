@@ -7,13 +7,17 @@ import (
 
 func sampleCompanion() CompanionRecord {
 	return CompanionRecord{
-		DurableID: "companion:hero", Name: "Ash", PlayerID: "local-player", Level: 2,
+		DurableID: "hireling:hero", Name: "Ash", Class: "Paladin", PlayerID: "local-player", Level: 2, Alive: true,
 		HealthRaw: 20 * 256, MaxHealthRaw: 40 * 256, Strength: 30, Dexterity: 28,
 		Defense: 18, AttackRating: 44, AttackMinRaw: 256, AttackMaxRaw: 512, AttackRange: 1.5,
-		Items: []CompanionItem{{
-			ID: "cap", Code: "cap", Width: 2, Height: 2, BodySlots: "head",
-			Container: "equipment", Slot: "head", Defense: 4,
-		}},
+		Items: []CompanionItem{
+			{
+				ID: "cap", Code: "cap", Width: 2, Height: 2, BodySlots: "head",
+				Container: "equipment", Slot: "head", Defense: 4,
+			},
+			{ID: "potion", Code: "hp1", Width: 1, Height: 1, Container: "inventory", X: 1, Y: 2},
+		},
+		Skills: []CompanionSkill{{ID: 98, Level: 1}},
 	}
 }
 
@@ -49,8 +53,11 @@ func TestCompanionProfileRoundTripPreservesGearAndStats(t *testing.T) {
 		t.Fatalf("restored sheet = %#v", got)
 	}
 
-	if len(got.Items) != 1 || got.Items[0].Slot != "head" || got.Items[0].Defense != 4 {
+	if len(got.Items) != 2 || got.Items[0].Slot != "head" || got.Items[1].Container != "inventory" || got.Items[1].X != 1 {
 		t.Fatalf("restored gear = %#v", got.Items)
+	}
+	if got.Class != "Paladin" || !got.Alive || len(got.Skills) != 1 || got.Skills[0].ID != 98 {
+		t.Fatalf("restored hireling progress = %#v", got)
 	}
 
 	got.Items[0].Defense = 0

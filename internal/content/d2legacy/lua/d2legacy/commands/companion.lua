@@ -10,7 +10,9 @@ local ecs = require("engine.ecs/v1")
 local follow = require("d2legacy.companions.follow")
 local gear = require("d2legacy.companions.gear")
 local materialize = require("d2legacy.companions.materialize")
+local placement = require("d2legacy.items.placement")
 local policy = require("d2legacy.companions.policy")
+local skills = require("d2legacy.companions.skills")
 local world = require("d2legacy.items.world")
 
 local M = {}
@@ -24,16 +26,38 @@ local function player_entity(player_id)
     return nil
 end
 
-local function living(entities, player_id)
+local function owned(player_id)
     local result = {}
-    for _, entity in ipairs(entities or ecs.query({ all = { "d2legacy.companion" } })) do
+    for _, entity in ipairs(ecs.query({ all = { "d2legacy.companion" } })) do
         local sheet = ecs.get(entity, "d2legacy.companion")
-        local stats = ecs.get(entity, "d2legacy.monster.stats")
-        if sheet and stats and sheet:get("player_id") == player_id and stats:get("health") > 0 then
+        if sheet and sheet:get("player_id") == player_id then
             result[#result + 1] = entity
         end
     end
     return result
+end
+
+local function living(player_id)
+    local result = {}
+    for _, entity in ipairs(owned(player_id)) do
+        local sheet = ecs.get(entity, "d2legacy.companion")
+        local stats = ecs.get(entity, "d2legacy.monster.stats")
+        if sheet:get("alive") and stats and stats:get("health") > 0 then
+            result[#result + 1] = entity
+        end
+    end
+    return result
+end
+
+local function skill_levels(owner)
+    local levels = {}
+    for _, entity in ipairs(ecs.query({ all = { "d2legacy.hireling.skill" } })) do
+        local skill = ecs.get(entity, "d2legacy.hireling.skill")
+        if skill and skill:get("owner"):id() == owner:id() then
+            levels[skill:get("skill_id")] = skill:get("level")
+        end
+    end
+    return levels
 end
 
 local function by_durable_id(durable_id)
@@ -64,7 +88,7 @@ end
 function M.apply_spawn(command)
     local player_id = command.player
     local player = player_entity(player_id)
-    if not player or #living(nil, player_id) >= policy.max_active then
+    if not player or #owned(player_id) >= policy.max_active then
         return
     end
     local name = command.payload and command.payload.name or ""
@@ -126,7 +150,7 @@ function M.validate_give(command)
 end
 
 function M.apply_give(command)
-    local companions = living(nil, command.player)
+    local companions = living(command.player)
     if #companions == 0 then
         return
     end
@@ -167,6 +191,155 @@ local function valid_record(record)
         and (record.items == nil or type(record.items) == "table")
 end
 
+local function hireling_item(entities, layout, item_id)
+    for _, entity in ipairs(entities) do
+        local item = ecs.get(entity, "d2legacy.item.identity")
+        if item and item:get("owner"):id() == layout:id() and item:get("id") == item_id then
+            return entity, item
+        end
+    end
+    return nil
+end
+
+function M.validate_move(command)
+    local payload = command.payload or {}
+    assert(type(payload.item_id) == "string" and payload.item_id ~= "", "hireling item is required")
+    assert(type(payload.destination) == "table", "hireling destination is required")
+    assert(
+        payload.destination.container == "inventory"
+            or payload.destination.container == "equipment"
+            or payload.destination.container == "held",
+        "hireling items stay in the hireling pack"
+    )
+end
+
+function M.apply_move(command)
+    local companions = owned(command.player)
+    if #companions == 0 then
+        return
+    end
+    local sheet = ecs.get(companions[1], "d2legacy.companion")
+    local layout = layout_for(sheet:get("durable_id"))
+    if not layout then
+        return
+    end
+    local entities = world_items()
+    local item_entity, item = hireling_item(entities, layout, command.payload.item_id)
+    if not item_entity then
+        return
+    end
+    local destination = command.payload.destination
+    local ok, displaced = pcall(
+        placement.validate,
+        ecs.get(layout, "d2legacy.items.layout"),
+        item_entity,
+        item,
+        destination,
+        entities,
+        command.payload.place_held == true
+    )
+    if not ok then
+        return
+    end
+    placement.set(ecs.get(item_entity, "d2legacy.item.placement"), destination)
+    if displaced then
+        placement.set(ecs.get(displaced, "d2legacy.item.placement"), {
+            container = "held",
+            x = 0,
+            y = 0,
+            slot = "",
+            belt_slot = 0,
+            weapon_set = 0,
+            page = 0,
+        })
+    end
+end
+
+function M.validate_allocate(command)
+    local payload = command.payload or {}
+    assert(type(payload.skill_id) == "number", "hireling skill is required")
+end
+
+function M.apply_allocate(command)
+    local companions = owned(command.player)
+    if #companions == 0 then
+        return
+    end
+    local hireling = companions[1]
+    local sheet = ecs.get(hireling, "d2legacy.companion")
+    if not sheet:get("alive") then
+        return
+    end
+    local levels = skill_levels(hireling)
+    local skill_id = command.payload.skill_id
+    if not skills.can_allocate(sheet:get("level"), levels, skill_id) then
+        return
+    end
+    local found = false
+    for _, entity in ipairs(ecs.query({ all = { "d2legacy.hireling.skill" } })) do
+        local skill = ecs.get(entity, "d2legacy.hireling.skill")
+        if skill and skill:get("owner"):id() == hireling:id() and skill:get("skill_id") == skill_id then
+            skill:set("level", skill:get("level") + 1)
+            found = true
+        end
+    end
+    if not found then
+        ecs.create({
+            ["d2legacy.hireling.skill"] = { owner = hireling, skill_id = skill_id, level = 1 },
+        })
+    end
+end
+
+function M.validate_revive(command)
+    assert(type(command.payload or {}) == "table", "hireling revive payload is required")
+end
+
+function M.apply_revive(command)
+    local companions = owned(command.player)
+    if #companions == 0 then
+        return
+    end
+    local hireling = companions[1]
+    local sheet = ecs.get(hireling, "d2legacy.companion")
+    local stats = ecs.get(hireling, "d2legacy.monster.stats")
+    if sheet:get("alive") or not stats then
+        return
+    end
+    local layout = nil
+    for _, entity in ipairs(ecs.query({ all = { "d2legacy.items.layout" } })) do
+        if ecs.get(entity, "d2legacy.items.layout"):get("owner") == command.player then
+            layout = entity
+        end
+    end
+    if not layout then
+        return
+    end
+    local purse = ecs.get(layout, "d2legacy.items.layout")
+    local cost = policy.revive_cost(sheet:get("level"))
+    if purse:get("carried_gold") < cost then
+        return
+    end
+    purse:set("carried_gold", purse:get("carried_gold") - cost)
+    stats:set("health", stats:get("max_health"))
+    sheet:set("alive", true)
+    sheet:set("state", "idle")
+    local appearance = ecs.get(hireling, "d2legacy.monster.appearance")
+    if appearance then
+        appearance:set("mode", "NU")
+    end
+    if not ecs.get(hireling, "d2legacy.world.collider") then
+        ecs.set(hireling, "d2legacy.world.collider", { radius = policy.radius })
+    end
+    local occupancy = ecs.get(hireling, "d2legacy.world.occupancy")
+    if occupancy then
+        occupancy:set("blocks_movement", true)
+    end
+    if not ecs.get(hireling, "engine.world.velocity_mover") then
+        ecs.set(hireling, "engine.world.velocity_mover", {})
+    end
+    ecs.remove(hireling, "d2legacy.monster.death")
+end
+
 function M.validate_restore(command)
     local payload = command.payload
     assert(type(payload) == "table", "companion restore payload is required")
@@ -190,7 +363,7 @@ function M.apply_restore(command)
         return left.durable_id < right.durable_id
     end)
     for _, record in ipairs(records) do
-        if #living(nil, payload.player) >= policy.max_active then
+        if #owned(payload.player) >= policy.max_active then
             return
         end
         if not by_durable_id(record.durable_id) then
@@ -211,6 +384,24 @@ function M.register()
         authorities = { "player" },
         validate = M.validate_give,
         apply = M.apply_give,
+    })
+    commands.register({
+        kind = "companion.move_item",
+        authorities = { "player" },
+        validate = M.validate_move,
+        apply = M.apply_move,
+    })
+    commands.register({
+        kind = "companion.allocate_skill",
+        authorities = { "player" },
+        validate = M.validate_allocate,
+        apply = M.apply_allocate,
+    })
+    commands.register({
+        kind = "companion.revive",
+        authorities = { "player" },
+        validate = M.validate_revive,
+        apply = M.apply_revive,
     })
     commands.register({
         kind = "system.companion.restore",

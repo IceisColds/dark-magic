@@ -25,16 +25,23 @@ end
 
 function M.sheet(player_id, durable_id, name, record, tick)
     record = record or {}
-    local health = whole(record.health_raw, policy.health)
+    local alive = record.alive ~= false
+    local health = alive and whole(record.health_raw, policy.health) or 0
     local max_health = whole(record.max_health_raw, policy.health)
     if max_health < health then
         max_health = health
+    end
+    if max_health < 1 then
+        max_health = policy.health
     end
     return {
         durable_id = durable_id,
         name = name,
         player_id = player_id,
+        class_name = policy.class_name,
         level = whole(record.level, policy.level),
+        experience = whole(record.experience, 0),
+        alive = alive,
         strength = whole(record.strength, policy.strength),
         dexterity = whole(record.dexterity, policy.dexterity),
         base_defense = whole(record.defense, policy.defense),
@@ -48,7 +55,7 @@ function M.sheet(player_id, durable_id, name, record, tick)
         aggro_radius = policy.aggro_radius,
         speed = policy.speed,
         pickup_radius = policy.pickup_radius,
-        state = "idle",
+        state = alive and "idle" or "dead",
         target_id = "",
         next_think_tick = tick or 0,
         think_interval = policy.think_interval,
@@ -82,10 +89,11 @@ function M.actor(player, player_id, position, location, record, tick)
     end
     local name = record and record.name
     if type(name) ~= "string" or name == "" then
-        name = "Companion"
+        name = "Paladin"
     end
     local sheet, health, max_health = M.sheet(player_id, durable_id, name, record, tick)
-    return {
+    local alive = sheet.alive
+    local components = {
         ["d2legacy.companion"] = sheet,
         ["d2legacy.owned_unit"] = {
             owner = player,
@@ -142,8 +150,8 @@ function M.actor(player, player_id, position, location, record, tick)
             dual_wield = false,
         },
         ["d2legacy.monster.appearance"] = {
-            token = "FA",
-            mode = "NU",
+            token = policy.token,
+            mode = alive and "NU" or "DT",
             weapon_class = "HTH",
             name_key = name,
             components = "",
@@ -155,8 +163,7 @@ function M.actor(player, player_id, position, location, record, tick)
         ["d2legacy.world.facing"] = { direction = 0, directions = 8 },
         ["d2legacy.world.location"] = location,
         ["d2legacy.world.collider"] = { radius = policy.radius },
-        ["d2legacy.world.occupancy"] = { blocks_movement = true },
-        ["engine.world.velocity_mover"] = {},
+        ["d2legacy.world.occupancy"] = { blocks_movement = alive },
         ["d2legacy.world.selectable"] = {
             id = durable_id,
             kind = "friendly",
@@ -165,8 +172,11 @@ function M.actor(player, player_id, position, location, record, tick)
             radius = policy.radius,
             priority = 15,
         },
-    },
-        durable_id
+    }
+    if alive then
+        components["engine.world.velocity_mover"] = {}
+    end
+    return components, durable_id
 end
 
 function M.item(layout, item)
@@ -226,6 +236,18 @@ function M.create(player, player_id, record, tick)
         M.actor(player, player_id, M.beside(position), M.location_snapshot(location), record, tick)
     local actor = ecs.create(components)
     local layout = ecs.create({ ["d2legacy.items.layout"] = M.layout(durable_id) })
+    for _, skill in ipairs((record and record.skills) or {}) do
+        if
+            type(skill) == "table"
+            and type(skill.id) == "number"
+            and type(skill.level) == "number"
+            and skill.level > 0
+        then
+            ecs.create({
+                ["d2legacy.hireling.skill"] = { owner = actor, skill_id = skill.id, level = skill.level },
+            })
+        end
+    end
     for _, item in ipairs((record and record.items) or {}) do
         if type(item) == "table" and type(item.id) == "string" and item.id ~= "" then
             ecs.create(M.item(layout, item))

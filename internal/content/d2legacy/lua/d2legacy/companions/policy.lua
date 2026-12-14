@@ -1,11 +1,12 @@
--- Tunables for the first companion slice.
+-- Tunables for the Paladin hireling.
 --
--- One active companion is a policy cap, not a limit of the save record or the
--- owned-unit relationship. Raising max_active, and giving later companions
--- their own durable IDs, is the extension point for a party of companions.
+-- Category hireable is the mercenary slot: one active record, dead or alive.
+-- A later hireling type can reuse the same relationship with another class.
 
 local M = {
-    category = "companion",
+    category = "hireable",
+    class_name = "Paladin",
+    token = "PA",
     max_active = 1,
     follow_distance = 3.5,
     stop_distance = 2.25,
@@ -14,8 +15,9 @@ local M = {
     speed = 5,
     pickup_radius = 2.5,
     think_interval = 1,
-    inventory_width = 4,
+    inventory_width = 10,
     inventory_height = 4,
+    revive_gold_per_level = 100,
     spawn_offset = 4,
     radius = 1,
     level = 1,
@@ -32,9 +34,13 @@ local M = {
 
 function M.durable_id(player_id, index)
     if index == nil or index <= 1 then
-        return "companion:" .. player_id
+        return "hireling:" .. player_id
     end
-    return "companion:" .. player_id .. ":" .. tostring(index)
+    return "hireling:" .. player_id .. ":" .. tostring(index)
+end
+
+function M.revive_cost(level)
+    return math.max(1, level) * M.revive_gold_per_level
 end
 
 return M

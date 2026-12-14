@@ -17,20 +17,30 @@ const (
 // It is a fork profile extension, not a Diablo II .d2s mercenary block.
 // Health and weapon damage stay in the simulation's 8.8 raw units.
 type CompanionRecord struct {
-	DurableID    string          `json:"durable_id"`
-	Name         string          `json:"name"`
-	PlayerID     string          `json:"player_id,omitempty"`
-	Level        int             `json:"level"`
-	HealthRaw    int             `json:"health_raw"`
-	MaxHealthRaw int             `json:"max_health_raw"`
-	Strength     int             `json:"strength"`
-	Dexterity    int             `json:"dexterity"`
-	Defense      int             `json:"defense"`
-	AttackRating int             `json:"attack_rating"`
-	AttackMinRaw int             `json:"attack_min_raw"`
-	AttackMaxRaw int             `json:"attack_max_raw"`
-	AttackRange  float64         `json:"attack_range"`
-	Items        []CompanionItem `json:"items,omitempty"`
+	DurableID    string           `json:"durable_id"`
+	Name         string           `json:"name"`
+	Class        string           `json:"class"`
+	PlayerID     string           `json:"player_id,omitempty"`
+	Level        int              `json:"level"`
+	Experience   int              `json:"experience"`
+	Alive        bool             `json:"alive"`
+	HealthRaw    int              `json:"health_raw"`
+	MaxHealthRaw int              `json:"max_health_raw"`
+	Strength     int              `json:"strength"`
+	Dexterity    int              `json:"dexterity"`
+	Defense      int              `json:"defense"`
+	AttackRating int              `json:"attack_rating"`
+	AttackMinRaw int              `json:"attack_min_raw"`
+	AttackMaxRaw int              `json:"attack_max_raw"`
+	AttackRange  float64          `json:"attack_range"`
+	Items        []CompanionItem  `json:"items,omitempty"`
+	Skills       []CompanionSkill `json:"skills,omitempty"`
+}
+
+// CompanionSkill is one allocated Paladin skill level on the hireling.
+type CompanionSkill struct {
+	ID    int `json:"id"`
+	Level int `json:"level"`
 }
 
 // CompanionItem is one carried or equipped possession.
@@ -86,11 +96,11 @@ func validateCompanion(record CompanionRecord) error {
 		return fmt.Errorf("%w: companion ID is invalid", ErrProfile)
 	}
 
-	if len(record.Name) > maxCompanionNameLength {
+	if len(record.Name) > maxCompanionNameLength || strings.TrimSpace(record.Class) == "" {
 		return fmt.Errorf("%w: companion name is invalid", ErrProfile)
 	}
 
-	if record.Level < 1 || record.HealthRaw < 0 || record.MaxHealthRaw < record.HealthRaw {
+	if record.Level < 1 || record.Experience < 0 || record.HealthRaw < 0 || record.MaxHealthRaw < record.HealthRaw {
 		return fmt.Errorf("%w: companion vitals are invalid", ErrProfile)
 	}
 
@@ -121,6 +131,17 @@ func validateCompanion(record CompanionRecord) error {
 		}
 
 		items[item.ID] = struct{}{}
+	}
+
+	seenSkills := make(map[int]struct{}, len(record.Skills))
+	for _, skill := range record.Skills {
+		if skill.ID <= 0 || skill.Level < 1 || skill.Level > 20 {
+			return fmt.Errorf("%w: companion skill is invalid", ErrProfile)
+		}
+		if _, exists := seenSkills[skill.ID]; exists {
+			return fmt.Errorf("%w: duplicate companion skill %d", ErrProfile, skill.ID)
+		}
+		seenSkills[skill.ID] = struct{}{}
 	}
 
 	return nil
@@ -177,6 +198,9 @@ func cloneCompanions(records []CompanionRecord) []CompanionRecord {
 		cloned[index] = record
 		if record.Items != nil {
 			cloned[index].Items = append([]CompanionItem(nil), record.Items...)
+		}
+		if record.Skills != nil {
+			cloned[index].Skills = append([]CompanionSkill(nil), record.Skills...)
 		}
 	}
 

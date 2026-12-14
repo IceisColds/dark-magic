@@ -1,56 +1,46 @@
-# Companions
+# Paladin hireling
 
-This is a fork feature for one persistent companion. It is not an implementation of Diablo II hirelings. Hireling research stays in [HIRELINGS_AND_OWNED_UNITS.md](research/HIRELINGS_AND_OWNED_UNITS.md); that work should keep the owned-unit category `hireable`. Companions use the category `companion` so the two can exist side by side later.
+This fork's companion is a Paladin mercenary. It uses the owned-unit category `hireable`, so it occupies the single mercenary slot. It is not a verified Diablo II hireling: hiring gold, Act NPCs, and the `.d2s` mercenary block are not implemented. The behavior below is the fork's minimal merc.
 
-## Decisions
+## What you can do
 
-- There is no GitHub issue for this slice. The fork owner asked for a first companion and for the work to proceed without waiting.
-- The Superpowers plugin is not installed in this environment. The change still follows the repository split: Lua decides policy, Go stores generic mechanisms and durable records.
-- One living companion is a policy cap (`companions/policy.lua`, `max_active`). The save record is a list so a later slice can raise the cap without a new file format.
-- The companion is an ordinary friendly unit with monster combat stats, a melee profile, and an owned-unit relation. It does not use monster AI, because that AI selects players.
-- Appearance uses the Fallen token `FA` so the combat lab can draw a body. It is a placeholder, not a hireling graphic.
-- Strength and dexterity are stored and restored. They do not yet change attack rating. Skills are not granted.
-- While a level exposes `find_path` on its collision map, steering aims at the next path corner. Headless sessions and a failed search use a straight line. The existing velocity integrator still rejects a step that enters blocked collision. That integrator is the engine path check; this slice does not add a second movement system.
-- If the owner is farther than the leash, or on another act or level, the companion is placed beside the owner. `warp_with_owner` is recorded on the relationship, but the real zone-transition follower is not implemented.
-- A dropped item is picked up when it is within the companion's pickup radius and closer to the companion than to the player. F8 gives the nearest in-range item even when the player is closer. A free body slot is filled before the 4×4 backpack. There is no companion paper-doll UI.
-- The local player profile stores the companion. This is not a `.d2s` mercenary section. The profile did not previously store item inventories; the companion list is the minimal extension that round-trips sheet, gear, and raw health.
-- A checkpoint with no living companion leaves the saved list alone. Quitting before the first simulation tick therefore cannot erase a companion that has not been restored. In-session death does not clear the saved record either; the next load restores the last living snapshot.
-
-## Hook points
-
-| Concern | Owner | Where |
-| --- | --- | --- |
-| Who to follow, who is hostile, when to equip | Lua policy | `internal/content/d2legacy/lua/d2legacy/companions/` |
-| Spawn, give, and restore commands | Lua commands | `commands/companion.lua` |
-| Per-tick gear projection and behavior | Lua systems | `systems/companion.lua` |
-| Owned-unit relation, melee resolution, item homes | Existing Lua | `owned_unit`, `systems/melee.lua`, `items/placement.lua` |
-| Steering, nearest candidate, free cell | Go mechanism | `internal/game/steer`, exposed as `engine.steer/v1` |
-| Movement and collision rejection | Existing Go | `internal/game/world/velocity_movement.go` |
-| Path query when a map is loaded | Existing Go | `engine.world/v1` `find_path` |
-| Durable sheet and gear | Go profile | `adapter/save.CompanionRecord`, projected by `adapter/player.ProjectCompanions` |
-| Reload on entry | Go command | `system.companion.restore`, emitted by `EntrySource` after player entry |
-
-Live health uses monster stats in 8.8 raw units, the same scale as other monsters. The saved `health_raw` field is that value, not a whole hit-point count. Base defense and attack numbers live on `d2legacy.companion` so an equipped weapon does not get written back into the base and applied twice on the next load.
-
-## How it extends
-
-- Multiple companions: raise `max_active` and keep using `policy.durable_id(player, index)`. The restore command already walks a sorted list and stops at the cap.
-- Skills: add a companion skill list component and a system that queues the existing cast path. Do not put skill formulas in Go.
-- Smarter AI: replace `targets.choose` and the follow/chase/attack branch in `systems/companion.lua`. Keep the result as a velocity plus an optional `basic_attack_request` so melee resolution stays shared.
-- Hirelings: do not overload `category = "companion"`. A verified hireling should be its own owned-unit category and its own durable record when that research is implemented.
-
-## How to try it
-
-From a development scene that already admits a player, including Combat Lab:
+From Combat Lab, or any development scene that already admits a player:
 
 ```sh
 make play-combat-lab
 ```
 
-- **F7** spawns the companion next to you. A second press does nothing while it is alive.
-- **F8** gives it the nearest dropped item within pickup range. A weapon or armor piece with a free body slot is equipped; anything else goes into its backpack.
-- Drop an item at its feet and it can pick the item up on its own when it is closer to the item than you are.
-- It walks toward you when you move away, teleports beside you if you get too far, and attacks a hostile that enters its reach.
-- Quit the client so the offline profile is written. The next launch restores the companion's name, raw health, base stats, and items.
+- **F7** hires the Paladin beside you. A second press does nothing while that merc exists, including while it is dead.
+- **F9** opens the merc screen: every body slot, a 10 by 4 backpack beside the panel, skill buttons, and Revive.
+- **F8** still gives the nearest dropped item if it is within pickup range. Drops closer to the merc than to you are picked up on their own. A free body slot is filled before the backpack.
+- The body is the Paladin player composite (`PA`), including equipped weapon and armor layers when those items carry a composite recipe.
+- It follows, leashes, and melee-attacks hostiles. Might, once learned, stays active and raises its physical damage. Sacrifice adds flat damage to that same attack.
+- Level 1 starts with one skill point. Each attack request grants 1 experience. Every `100 * current level` experience raises the level and grants another point.
+- **Revive** on the merc screen costs `level * 100` of the player's carried gold. Death keeps the entity, gear, skills, and saved record. The body is hidden until revived.
+- Quit the client to write the local profile. The next launch restores class, level, experience, skills, stats, equipment, backpack, and alive/dead.
 
-The profile field is `characters[].companions`. There is no in-game panel for its backpack yet.
+The profile field is `characters[].companions`. One record is the merc.
+
+## Hook points
+
+| Concern | Where |
+| --- | --- |
+| Follow, leash, pickup, Might and Sacrifice numbers | `lua/d2legacy/companions/` |
+| Spawn, give, item move, skill point, revive | `commands/companion.lua` |
+| Gear projection and per-tick behavior | `systems/companion.lua` |
+| Death keeps the merc instead of a normal corpse | `systems/monster_death.lua` |
+| Merc screen | `overlays/hireling.lua` |
+| Paladin drawing | `gameplay/world.lua` `hireling_snapshots`, `screens/game_world.lua` |
+| Steering math | `internal/game/steer`, `engine.steer/v1` |
+| Saved sheet, items, and skills | `adapter/save.CompanionRecord`, projected in `adapter/player` |
+
+Lua decides policy. Go stores generic steering and the durable record.
+
+## Gaps
+
+- No town hireling NPC and no Kashya dialogue. F7 hires; F9 revives for gold.
+- The skill tree is two Paladin skills, not Skills.txt. Might does not buff the player. There is no mana cost.
+- Kill experience is not granted yet. Level changes when `experience` crosses the threshold.
+- The original four-slot `hireling` container is not what this screen edits. Equipment uses the shared `equipment` container so every body slot and the player composite stay consistent. The backpack uses `inventory` on the merc's own layout.
+- Dead mercs are not drawn. A Paladin death animation was not wired.
+- The graphical client was not exercised here. F9's panel needs game art; headless tests cover the commands the buttons submit.

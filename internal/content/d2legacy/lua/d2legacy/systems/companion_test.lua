@@ -42,7 +42,8 @@ return test.suite({
                 test.expect(sheet:get("name")):equals("Ash")
                 test.expect(sheet:get("state")):equals("follow")
                 test.expect(relation:get("owner_id")):equals("player:alice")
-                test.expect(relation:get("category")):equals("companion")
+                test.expect(relation:get("category")):equals("hireable")
+                test.expect(sheet:get("class_name")):equals("Paladin")
                 test.assert(velocity:get("x") < 0 or position:get("x") < 14, "companion did not move toward the player")
                 test.expect(#ecs.query({ all = { "d2legacy.items.layout" } }) >= 2):is_true()
             end),
@@ -209,7 +210,7 @@ return test.suite({
                 local events = ecs.query({ all = { "d2legacy.combat.melee_event" } })
                 local found = false
                 for _, event in ipairs(events) do
-                    if ecs.get(event, "d2legacy.combat.melee_event"):get("attacker_id") == "companion:alice" then
+                    if ecs.get(event, "d2legacy.combat.melee_event"):get("attacker_id") == "hireling:alice" then
                         found = true
                     end
                 end
@@ -237,7 +238,9 @@ return test.suite({
                     player = "alice",
                     companions = {
                         {
-                            durable_id = "companion:alice",
+                            durable_id = "hireling:alice",
+                            class = "Paladin",
+                            alive = true,
                             name = "Ash",
                             level = 3,
                             health_raw = 20 * 256,
@@ -287,6 +290,75 @@ return test.suite({
                 test.expect(found):is_true()
             end),
             test.expect_checkpoint_parity(1),
+        }),
+        test.case("death_keeps_the_hireling_and_gold_revives_it", {
+            enter_player(),
+            test.step(1),
+            test.submit({
+                tick = 2,
+                sequence = 1,
+                player = "alice",
+                kind = "companion.spawn",
+                payload = { name = "Paladin" },
+            }),
+            test.step(1),
+            test.run(function()
+                local ecs = require("engine.ecs/v1")
+                ecs.get(companion(), "d2legacy.monster.stats"):set("health", 0)
+            end),
+            test.step(1),
+            test.run(function()
+                local ecs = require("engine.ecs/v1")
+                local actor = companion()
+                test.expect(actor ~= nil):is_true()
+                test.expect(ecs.get(actor, "d2legacy.companion"):get("alive")):is_false()
+                test.expect(#ecs.query({ all = { "d2legacy.companion" } })):equals(1)
+                local purse
+                for _, entity in ipairs(ecs.query({ all = { "d2legacy.items.layout" } })) do
+                    local layout = ecs.get(entity, "d2legacy.items.layout")
+                    if layout:get("owner") == "alice" then
+                        purse = layout
+                    end
+                end
+                purse:set("carried_gold", 500)
+            end),
+            test.submit({
+                tick = 4,
+                sequence = 2,
+                player = "alice",
+                kind = "companion.revive",
+                payload = {},
+            }),
+            test.step(1),
+            test.run(function()
+                local ecs = require("engine.ecs/v1")
+                local actor = companion()
+                local sheet = ecs.get(actor, "d2legacy.companion")
+                test.expect(sheet:get("alive")):is_true()
+                test.expect(ecs.get(actor, "d2legacy.monster.stats"):get("health")):equals(40 * 256)
+            end),
+            test.submit({
+                tick = 5,
+                sequence = 3,
+                player = "alice",
+                kind = "companion.allocate_skill",
+                payload = { skill_id = 98 },
+            }),
+            test.step(1),
+            test.run(function()
+                local ecs = require("engine.ecs/v1")
+                local actor = companion()
+                local found = 0
+                for _, entity in ipairs(ecs.query({ all = { "d2legacy.hireling.skill" } })) do
+                    local skill = ecs.get(entity, "d2legacy.hireling.skill")
+                    if skill:get("owner"):id() == actor:id() and skill:get("skill_id") == 98 then
+                        found = skill:get("level")
+                    end
+                end
+                test.expect(found):equals(1)
+                test.expect(ecs.get(actor, "d2legacy.monster.stats"):get("physical_min"))
+                    :equals(math.floor(256 * 110 / 100))
+            end),
         }),
     },
 })

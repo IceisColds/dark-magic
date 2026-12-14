@@ -477,6 +477,54 @@ local function retained_monster(self, key)
     return monster
 end
 
+local function update_hirelings(self, elapsed)
+    if not self.map or not self.world or not self.gameplay_world.hireling_snapshots then
+        return
+    end
+    self.hirelings = self.hirelings or {}
+    local visible = {}
+    for _, snapshot in ipairs(self.gameplay_world.hireling_snapshots()) do
+        if snapshot.level_id == self.world_level_id then
+            local key = tostring(snapshot.entity_id)
+            visible[key] = true
+            local actor = self.hirelings[key]
+            if not actor then
+                actor = { node = render.create("world", self.map.root) }
+                actor.node:set_visible(false)
+                self.hirelings[key] = actor
+            end
+            local composite = player_composite.resolve(snapshot, snapshot.items)
+            if not actor.playback or actor.playback.mode ~= composite.mode then
+                actor.playback = player_composite.new_playback(composite)
+            end
+            player_composite.advance(actor.playback, composite, elapsed)
+            if actor.key ~= composite.key then
+                actor.node:set_cof_animation(
+                    composite.cof,
+                    composite.palette,
+                    composite.direction,
+                    composite.components,
+                    "loop",
+                    composite.rate,
+                    actor.playback.seconds
+                )
+                actor.node:set_scale(screen.hero.scale, screen.hero.scale)
+                actor.node:set_visible(true)
+                actor.key = composite.key
+            end
+            local x, y = entity_pixel(self, snapshot.x, snapshot.y)
+            actor.node:set_position(x, y)
+            actor.node:set_z(entity_depth(self, snapshot.x, snapshot.y))
+        end
+    end
+    for key, actor in pairs(self.hirelings) do
+        if not visible[key] then
+            actor.node:destroy()
+            self.hirelings[key] = nil
+        end
+    end
+end
+
 local function update_players(self, elapsed)
     if not self.map or not self.world then
         return
@@ -994,6 +1042,9 @@ return {
         if render.assets_available() then
             update_monsters(self, elapsed)
             update_players(self, elapsed)
+            if self.gameplay_world.hireling_snapshots then
+                update_hirelings(self, elapsed)
+            end
             local missiles = self.gameplay_world.missile_snapshots()
             update_missiles(self, missiles)
             update_warps(self)
@@ -1067,6 +1118,8 @@ return {
             require("d2legacy.companions.api").spawn()
         elseif input.pressed("companion_give") then
             require("d2legacy.companions.api").give()
+        elseif input.pressed("hireling") then
+            scenes.toggle_overlay("hireling", "left")
         end
 
         if render.assets_available() then

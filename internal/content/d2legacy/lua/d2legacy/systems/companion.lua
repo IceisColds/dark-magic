@@ -9,6 +9,8 @@ local ecs = require("engine.ecs/v1")
 local combat_target = require("d2legacy.gameplay.combat_target")
 local follow = require("d2legacy.companions.follow")
 local gear = require("d2legacy.companions.gear")
+local progression = require("d2legacy.companions.progression")
+local skills = require("d2legacy.companions.skills")
 local targets = require("d2legacy.companions.targets")
 
 local M = {}
@@ -35,6 +37,17 @@ local function layout_for(entities, durable_id)
         end
     end
     return nil
+end
+
+local function skill_levels(entities, owner)
+    local levels = {}
+    for _, entity in ipairs(entities) do
+        local skill = ecs.get(entity, "d2legacy.hireling.skill")
+        if skill and skill:get("owner"):id() == owner:id() then
+            levels[skill:get("skill_id")] = skill:get("level")
+        end
+    end
+    return levels
 end
 
 local function equipped(entities, layout_entity)
@@ -108,6 +121,7 @@ function M.register()
                 "d2legacy.items.layout",
                 "d2legacy.item.identity",
                 "d2legacy.item.placement",
+                "d2legacy.hireling.skill",
             },
             none = { "d2legacy.world.inactive" },
         },
@@ -120,17 +134,26 @@ function M.register()
             "d2legacy.item.armor",
             "d2legacy.monster.stats",
             "d2legacy.combat.melee_profile",
+            "d2legacy.hireling.skill",
         },
-        write = { "d2legacy.monster.stats", "d2legacy.combat.melee_profile" },
+        write = { "d2legacy.companion", "d2legacy.monster.stats", "d2legacy.combat.melee_profile" },
         update = function(_, entities)
             for _, companion in ipairs(entities) do
                 local sheet = ecs.get(companion, "d2legacy.companion")
                 local stats = ecs.get(companion, "d2legacy.monster.stats")
                 local profile = ecs.get(companion, "d2legacy.combat.melee_profile")
                 if sheet and stats and profile then
+                    local level = progression.level_for(sheet:get("experience"))
+                    if level > sheet:get("level") then
+                        sheet:set("level", level)
+                        stats:set("level", level)
+                    end
                     local weapon, armor = equipped(entities, layout_for(entities, sheet:get("durable_id")))
+                    local percent, bonus = skills.effects(skill_levels(entities, companion))
                     local minimum = weapon and weapon:get("physical_min") or sheet:get("base_attack_min")
                     local maximum = weapon and weapon:get("physical_max") or sheet:get("base_attack_max")
+                    minimum = math.floor(minimum * (100 + percent) / 100) + bonus
+                    maximum = math.floor(maximum * (100 + percent) / 100) + bonus
                     local range = weapon and weapon:get("range") or sheet:get("base_attack_range")
                     local rating = sheet:get("base_attack_rating") + (weapon and weapon:get("attack_rating") or 0)
                     stats:set("defense", sheet:get("base_defense") + armor)
@@ -201,7 +224,15 @@ function M.register()
                 local relation = ecs.get(companion, "d2legacy.owned_unit")
                 local position = ecs.get(companion, "d2legacy.world.position")
                 local stats = ecs.get(companion, "d2legacy.monster.stats")
-                if sheet and velocity and relation and position and stats and stats:get("health") > 0 then
+                if
+                    sheet
+                    and sheet:get("alive")
+                    and velocity
+                    and relation
+                    and position
+                    and stats
+                    and stats:get("health") > 0
+                then
                     local owner = relation:get("owner")
                     local owner_position = ecs.get(owner, "d2legacy.world.position")
                     if owner_position then
@@ -259,6 +290,7 @@ function M.register()
                                 if facts and profile and combat_target.in_melee_range(facts, profile:get("range")) then
                                     sheet:set("state", "attack")
                                     sheet:set("target_id", facts.id)
+                                    sheet:set("experience", sheet:get("experience") + 1)
                                     stop(velocity)
                                     structural:set(companion, "d2legacy.combat.basic_attack_request", {
                                         target_id = facts.id,

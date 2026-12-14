@@ -198,6 +198,32 @@ local function commit_death(context, entities, structural, monster, killers)
         return
     end
 
+    -- A hireling keeps its entity, gear, and skills. The merc screen revives it.
+    local hireling = ecs.get(monster, "d2legacy.companion")
+    if hireling then
+        if not hireling:get("alive") then
+            return
+        end
+        hireling:set("alive", false)
+        hireling:set("state", "dead")
+        local velocity = ecs.get(monster, "d2legacy.world.velocity")
+        if velocity then
+            velocity:set("x", 0)
+            velocity:set("y", 0)
+        end
+        local appearance = ecs.get(monster, "d2legacy.monster.appearance")
+        if appearance then
+            appearance:set("mode", "DT")
+        end
+        structural:remove(monster, "engine.world.velocity_mover")
+        structural:remove(monster, "d2legacy.world.collider")
+        local occupancy = ecs.get(monster, "d2legacy.world.occupancy")
+        if occupancy then
+            occupancy:set("blocks_movement", false)
+        end
+        return
+    end
+
     local monster_id = monster_selectable_id(monster, identity)
     local killer = killers[monster_id] or ""
     local ownership = attribution.resolve(entities, killer)
@@ -256,6 +282,9 @@ function M.register(experience_thresholds)
             "d2legacy.monster.appearance",
             "d2legacy.combat.death_observed",
             "d2legacy.stat.source",
+            "d2legacy.companion",
+            "d2legacy.world.velocity",
+            "d2legacy.world.occupancy",
         },
         write = {
             "d2legacy.monster.death",
@@ -268,6 +297,8 @@ function M.register(experience_thresholds)
             "d2legacy.player.progress",
             "d2legacy.monster.appearance",
             "d2legacy.combat.death_observed",
+            "d2legacy.companion",
+            "d2legacy.world.occupancy",
         },
         update = update,
     })
