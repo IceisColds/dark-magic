@@ -45,6 +45,8 @@ func (s *Service) Snapshot() inputstate.Frame {
 			"debug_map_tiles":   actionState(s.KeyState(rl.KeyF4)),
 			"debug_origins":     actionState(s.KeyState(rl.KeyF5)),
 			"debug_combat":      actionState(s.KeyState(rl.KeyF6)),
+			"companion_spawn":   actionState(s.KeyState(rl.KeyF7)),
+			"companion_give":    actionState(s.KeyState(rl.KeyF8)),
 			"pointer_primary":   pointer,
 			"pointer_secondary": pointerSecondary,
 			"confirm":           confirm,

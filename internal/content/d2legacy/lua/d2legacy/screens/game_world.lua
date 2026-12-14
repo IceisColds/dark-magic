@@ -1061,6 +1061,14 @@ return {
             return
         end
 
+        -- F7 spawns the companion. F8 gives it the nearest dropped item.
+        -- Both only queue authoritative commands.
+        if input.pressed("companion_spawn") then
+            require("d2legacy.companions.api").spawn()
+        elseif input.pressed("companion_give") then
+            require("d2legacy.companions.api").give()
+        end
+
         if render.assets_available() then
             local authority = self.gameplay_world.composite_snapshot(self.gameplay.hero)
             local item_snapshot = self.items and self.items.snapshot() or nil

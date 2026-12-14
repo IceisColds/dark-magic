@@ -223,8 +223,10 @@ function M.monster_snapshots()
         local facing = ecs.get(entity, "d2legacy.world.facing")
         local location = ecs.get(entity, "d2legacy.world.location")
         local ai = ecs.get(entity, "d2legacy.monster.ai")
+        local companion = ecs.get(entity, "d2legacy.companion")
+        local behavior = ai and ai:get("state") or companion and companion:get("state") or ""
         local mode = appearance.mode
-        if mode ~= "DT" and ai and ai:get("state") == "attack" then
+        if mode ~= "DT" and behavior == "attack" then
             mode = "A1"
         elseif mode ~= "DT" and (velocity:get("x") ~= 0 or velocity:get("y") ~= 0) then
             mode = "WL"

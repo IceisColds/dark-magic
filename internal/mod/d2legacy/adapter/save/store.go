@@ -12,14 +12,15 @@ import (
 // in account ownership, revision, compatibility, and lease checks; copying this
 // value never grants authority to update an account-owned realm character.
 type Character struct {
-	ID         string      `json:"id"`
-	Name       string      `json:"name"`
-	Class      string      `json:"class"`
-	Level      int         `json:"level"`
-	Expansion  bool        `json:"expansion"`
-	Hardcore   bool        `json:"hardcore"`
-	Appearance *Appearance `json:"appearance,omitempty"`
-	Stats      *Stats      `json:"stats,omitempty"`
+	ID         string            `json:"id"`
+	Name       string            `json:"name"`
+	Class      string            `json:"class"`
+	Level      int               `json:"level"`
+	Expansion  bool              `json:"expansion"`
+	Hardcore   bool              `json:"hardcore"`
+	Appearance *Appearance       `json:"appearance,omitempty"`
+	Stats      *Stats            `json:"stats,omitempty"`
+	Companions []CompanionRecord `json:"companions,omitempty"`
 }
 
 // Stats is an immutable character-sheet snapshot. Authoritative simulation and
@@ -210,6 +211,8 @@ func (s *Store) UpdateSelected(character Character) error {
 
 // cloneCharacter deep-copies optional pointer and map fields so Store snapshots never alias caller-owned state.
 func cloneCharacter(character Character) Character {
+	character.Companions = cloneCompanions(character.Companions)
+
 	if character.Stats != nil {
 		stats := *character.Stats
 		character.Stats = &stats

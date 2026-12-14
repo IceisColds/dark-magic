@@ -149,6 +149,7 @@ func authoritativeCapabilityVersions() map[string]string {
 		"engine.initial_data":      "v1",
 		"engine.integer":           "v1",
 		"engine.records":           "v1",
+		"engine.steer":             "v1",
 		"engine.worldgen":          "v1",
 	}
 }

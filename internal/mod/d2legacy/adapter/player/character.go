@@ -28,7 +28,24 @@ func ProjectCharacter(
 		return d2save.Character{}, err
 	}
 
-	return MergeCharacter(baseline, view)
+	result, err := MergeCharacter(baseline, view)
+	if err != nil {
+		return d2save.Character{}, err
+	}
+
+	// A living companion replaces the saved list. Absence keeps the baseline,
+	// so quitting before the first tick cannot erase a companion that has not
+	// been restored yet.
+	companions, found, err := ProjectCompanions(playerID, checkpoint)
+	if err != nil {
+		return d2save.Character{}, err
+	}
+
+	if found {
+		result.Companions = companions
+	}
+
+	return result, nil
 }
 
 // MergeCharacter copies only session-owned durable fields from an authenticated

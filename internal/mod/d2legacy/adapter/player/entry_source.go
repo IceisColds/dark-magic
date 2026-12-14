@@ -110,7 +110,25 @@ func (source *EntrySource) Commands(tick uint64) []simulation.Command {
 		return nil
 	}
 
-	return []simulation.Command{command}
+	commands := []simulation.Command{command}
+	if len(character.Companions) == 0 {
+		return commands
+	}
+
+	source.sequence++
+
+	restore, err := CompanionRestoreCommand(
+		source.player,
+		localEntryActor,
+		character.Companions,
+		source.sequence,
+		tick,
+	)
+	if err != nil {
+		return nil
+	}
+
+	return append(commands, restore)
 }
 
 // entered reports whether the durable character already has a live identity.

@@ -7,6 +7,7 @@ internal/mod/d2legacy/behaviorcoverage/	data	go:d2legacy	Developer-facing Expans
 internal/game/ecs/	mechanism	go:engine	mod-neutral ECS schedule storage queries and barriers
 internal/game/simulation/	mechanism	go:engine	command RNG and replay primitives; embedded policy must split
 internal/game/session/	mechanism	go:engine	policy-neutral session host; D2 handlers must split
+internal/game/steer/	mechanism	go:engine	generic steering nearest-candidate and free-cell helpers with no game policy
 internal/game/world/	mechanism	go:engine	decoded map facts geometry navigation selection depth and materialization contain no D2 gameplay policy
 internal/game/worldgen/	mechanism	go:engine	mod-neutral immutable recipe validation canonicalization and checksums
 internal/runtime/lua/	adapter	go:runtime	mod-neutral Lua sandbox authoritative capabilities and scoped resources
@@ -21,6 +22,7 @@ internal/content/d2legacy/lua/d2legacy/authoritative.lua	d2-policy	lua:d2legacy	
 internal/content/d2legacy/lua/d2legacy/audio.lua	d2-policy	lua:d2legacy	Diablo Sounds.txt selection path and playback policy
 internal/content/d2legacy/lua/d2legacy/bootstrap/	adapter	lua:composition	presentation composition and scene registration
 internal/content/d2legacy/lua/d2legacy/characters/	adapter	lua:presentation	shared local and realm character-roster authority and compact composite presentation
+internal/content/d2legacy/lua/d2legacy/companions/	d2-policy	lua:d2legacy	companion follow targeting pickup and gear policy over generic steering and shared items
 internal/content/d2legacy/lua/d2legacy/commands/	d2-policy	lua:d2legacy	authoritative Diablo command validation and admission
 internal/content/d2legacy/lua/d2legacy/components/	d2-policy	lua:d2legacy	authoritative Diablo component schemas
 internal/content/d2legacy/lua/d2legacy/data/	d2-policy	lua:d2legacy	interpretation of decoded records as Diablo rules
