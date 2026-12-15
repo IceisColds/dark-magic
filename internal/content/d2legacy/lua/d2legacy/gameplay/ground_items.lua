@@ -59,16 +59,36 @@ function M.new(parent, world, level_id, palette, placement)
                     if status and status.done then
                         render.preload_release(entry.pending_job)
                         entry.pending_job = nil
-                        if status.failed == 0 then
-                            if entry.animated then
-                                local _, w, h, x, y =
-                                    entry.node:set_dc6_animation(entry.path, palette, 0, 25, "once", "offsets")
-                                entry.offset_x, entry.offset_y = x + w / 2, y + h / 2
+                        if status.failed == 0 and not entry.sprite_failed then
+                            local ok, first, second, third, fourth, fifth = pcall(function()
+                                if entry.animated then
+                                    return entry.node:set_dc6_animation(
+                                        entry.path,
+                                        palette,
+                                        0,
+                                        25,
+                                        "once",
+                                        "offsets"
+                                    )
+                                end
+                                return entry.node:set_dc6(entry.path, palette, 0, 0)
+                            end)
+                            -- A missing or undecodable flippy used to raise out of
+                            -- the scene update and close the client. The item stays
+                            -- on the ground without a sprite.
+                            if ok then
+                                local width, height, origin_x, origin_y
+                                if entry.animated then
+                                    width, height, origin_x, origin_y = second, third, fourth, fifth
+                                else
+                                    width, height, origin_x, origin_y = first, second, third, fourth
+                                end
+                                entry.offset_x = origin_x + width / 2
+                                entry.offset_y = origin_y + height / 2
+                                entry.node:set_visible(true)
                             else
-                                local w, h, x, y = entry.node:set_dc6(entry.path, palette, 0, 0)
-                                entry.offset_x, entry.offset_y = x + w / 2, y + h / 2
+                                entry.sprite_failed = true
                             end
-                            entry.node:set_visible(true)
                         end
                     end
                 end

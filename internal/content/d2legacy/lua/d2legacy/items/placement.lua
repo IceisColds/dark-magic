@@ -217,6 +217,22 @@ function M.validate(layout, item_entity, item, destination, entities,
     return occupant
 end
 
+-- World clicks are fractional subtiles. Placement x/y are integer grid fields,
+-- so a raw click must be stored as a whole cell or the component write fails
+-- the tick and the client treats that as a fatal scene error.
+function M.for_storage(destination)
+    if destination.container ~= "world" then
+        return destination
+    end
+    local stored = {}
+    for key, value in pairs(destination) do
+        stored[key] = value
+    end
+    stored.x = math.floor(destination.x)
+    stored.y = math.floor(destination.y)
+    return stored
+end
+
 function M.set(component, destination)
     normalize(destination)
     local fields = {

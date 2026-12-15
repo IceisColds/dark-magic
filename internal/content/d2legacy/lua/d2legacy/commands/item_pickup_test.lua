@@ -423,6 +423,58 @@ for _, condition in ipairs({ "distant", "blocked", "zero_health", "inactive" }) 
     })
 end
 
+cases[#cases + 1] = test.case("a_fractional_ground_click_drops_without_failing_the_tick", {
+    entered(),
+    test.step(1),
+    test.run(function()
+        local ecs = require("engine.ecs/v1")
+        local find = require("d2legacy.items.find")
+        local layout = test.assert(find.layout("alice"), "alice item layout")
+        player = ecs.query({ all = { "d2legacy.player.identity" } })[1]
+        local location = ecs.get(player, "d2legacy.world.location")
+        require("d2legacy.gameplay.collision").set(location:get("level_id"), {
+            line_clear = function()
+                return true
+            end,
+            integrate_velocity = function(_, x, y)
+                return x, y
+            end,
+        })
+        require("d2legacy.items.entity").create(layout, {
+            id = "fraction-sword",
+            code = "ssd",
+            width = 1,
+            height = 3,
+            body_slots = "rarm,larm",
+            world_dc6 = "data/global/items/flpssd.dc6",
+            world_animated = true,
+            container = "held",
+        })
+    end),
+    test.submit({
+        tick = 2,
+        sequence = 1,
+        player = "alice",
+        kind = "item.move",
+        payload = { item_id = "fraction-sword", destination = { container = "world", x = 10.25, y = 12.75 } },
+    }),
+    test.step(1),
+    test.run(function()
+        local ecs = require("engine.ecs/v1")
+        for _, entity in ipairs(ecs.query({ all = { "d2legacy.item.identity" } })) do
+            local item = ecs.get(entity, "d2legacy.item.identity")
+            if item:get("id") == "fraction-sword" then
+                local placed = ecs.get(entity, "d2legacy.item.placement")
+                local position = ecs.get(entity, "d2legacy.world.position")
+                test.expect(placed:get("container")):equals("world")
+                test.expect(position:get("x")):equals(10.25)
+                test.expect(position:get("y")):equals(12.75)
+                test.expect(ecs.get(entity, "d2legacy.world.selectable") ~= nil):is_true()
+            end
+        end
+    end),
+})
+
 cases[#cases + 1] = test.case("two_held_items_can_both_drop_at_the_players_feet", {
     entered(),
     test.step(1),
