@@ -423,6 +423,74 @@ for _, condition in ipairs({ "distant", "blocked", "zero_health", "inactive" }) 
     })
 end
 
+cases[#cases + 1] = test.case("two_held_items_can_both_drop_at_the_players_feet", {
+    entered(),
+    test.step(1),
+    test.run(function()
+        local ecs = require("engine.ecs/v1")
+        local find = require("d2legacy.items.find")
+        local layout = test.assert(find.layout("alice"), "alice item layout")
+        player = ecs.query({ all = { "d2legacy.player.identity" } })[1]
+        local location = ecs.get(player, "d2legacy.world.location")
+        require("d2legacy.gameplay.collision").set(location:get("level_id"), {
+            line_clear = function()
+                return true
+            end,
+            integrate_velocity = function(_, x, y)
+                return x, y
+            end,
+        })
+        require("d2legacy.items.entity").create(layout, {
+            id = "drop-sword",
+            code = "ssd",
+            width = 1,
+            height = 3,
+            body_slots = "rarm,larm",
+            container = "held",
+        })
+        require("d2legacy.items.entity").create(layout, {
+            id = "drop-cap",
+            code = "cap",
+            width = 2,
+            height = 2,
+            body_slots = "head",
+            container = "inventory",
+            x = 0,
+            y = 0,
+        })
+    end),
+    test.submit({
+        tick = 2,
+        sequence = 1,
+        player = "alice",
+        kind = "item.move",
+        payload = { item_id = "drop-sword", destination = { container = "world", x = 10, y = 12 } },
+    }),
+    test.step(1),
+    test.submit({
+        tick = 3,
+        sequence = 2,
+        player = "alice",
+        kind = "item.move",
+        payload = { item_id = "drop-cap", destination = { container = "world", x = 11, y = 12 } },
+    }),
+    test.step(1),
+    test.run(function()
+        local ecs = require("engine.ecs/v1")
+        local found = {}
+        for _, entity in ipairs(ecs.query({ all = { "d2legacy.item.identity" } })) do
+            local item = ecs.get(entity, "d2legacy.item.identity")
+            local placed = ecs.get(entity, "d2legacy.item.placement")
+            if item:get("id") == "drop-sword" or item:get("id") == "drop-cap" then
+                found[item:get("id")] = placed:get("container")
+                test.expect(ecs.get(entity, "d2legacy.world.position") ~= nil):is_true()
+            end
+        end
+        test.expect(found["drop-sword"]):equals("world")
+        test.expect(found["drop-cap"]):equals("world")
+    end),
+})
+
 return test.suite({
     profile = "authority",
     tier = "fast",

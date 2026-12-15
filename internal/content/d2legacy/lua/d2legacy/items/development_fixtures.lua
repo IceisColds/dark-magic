@@ -95,7 +95,7 @@ local function weapon_items(items, weapons)
     -- the opposite sign (Phase Blade -30 => attackrate +30).
     inventory.attack_rate = -integer(row.speed)
     inventory.melee_weapon_class = inventory.weapon_class
-    append(items, inventory, {container = "inventory"})
+    append(items, inventory, { container = "inventory", x = 0, y = 0 })
 
     local vendor = {}
     for key, value in pairs(inventory) do vendor[key] = value end
@@ -119,6 +119,25 @@ local function armor_items(items, armor)
     for key, value in pairs(hireling) do vendor[key] = value end
     vendor.id = "fixture-vendor-cap"
     append(items, vendor, {container = "vendor", slot = "armo"})
+
+    -- A few player-pack pieces a Paladin hireling can wear. Missing workbook
+    -- rows are skipped so a partial record fixture still builds.
+    local pack = {
+        { id = "fixture-cap", code = "cap", slots = "head", x = 4, y = 0 },
+        { id = "fixture-quilted-armor", code = "qui", slots = "tors", x = 6, y = 0 },
+        { id = "fixture-buckler", code = "buc", slots = "larm", x = 8, y = 0 },
+    }
+    for _, entry in ipairs(pack) do
+        local row = armor[entry.code]
+        if row then
+            local piece = common(entry.id, row)
+            piece.body_slots = entry.slots
+            piece.defense = integer(row.minac)
+            piece.speed_penalty = integer(row.speed)
+            piece.composite = composite(row.component, row.alternategfx)
+            append(items, piece, { container = "inventory", x = entry.x, y = entry.y })
+        end
+    end
 end
 
 local function misc_item(items, misc, id, code, placement, belt_eligible)

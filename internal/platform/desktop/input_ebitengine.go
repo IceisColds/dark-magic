@@ -73,6 +73,7 @@ func (i *ebitInput) sample() {
 			"companion_spawn":   ebitKeyAction(ebiten.KeyF7),
 			"companion_give":    ebitKeyAction(ebiten.KeyF8),
 			"hireling":          ebitKeyAction(ebiten.KeyF9),
+			"debug_drop_item":   ebitKeyAction(ebiten.KeyF10),
 			"pointer_primary":   pointer,
 			"pointer_secondary": pointerSecondary,
 			"confirm":           confirm,

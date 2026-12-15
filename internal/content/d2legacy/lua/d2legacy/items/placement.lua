@@ -201,6 +201,12 @@ function M.validate(layout, item_entity, item, destination, entities,
     if is_grid then return overlap end
 
     validate_named_slot(layout, item, destination)
+    -- World and cursor homes are not named slots. Two ground items both have an
+    -- empty slot string; treating that as one occupied well rejects every drop
+    -- after the first.
+    if destination.container == "world" or destination.container == "held" then
+        return nil
+    end
     local occupant = M.slot_occupant(
         item_entity,
         item,

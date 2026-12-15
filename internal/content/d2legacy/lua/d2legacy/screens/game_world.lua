@@ -1113,13 +1113,35 @@ return {
         end
 
         -- F7 spawns the companion. F8 gives it the nearest dropped item.
-        -- Both only queue authoritative commands.
+        -- F10 drops a held or backpack item at the hero's feet. All three only
+        -- queue authoritative commands.
         if input.pressed("companion_spawn") then
             require("d2legacy.companions.api").spawn()
         elseif input.pressed("companion_give") then
             require("d2legacy.companions.api").give()
         elseif input.pressed("hireling") then
             scenes.toggle_overlay("hireling", "left")
+        elseif input.pressed("debug_drop_item") and self.items and self.gameplay.hero then
+            local snapshot = self.items.snapshot()
+            local chosen
+            for _, item in ipairs(snapshot and snapshot.items or {}) do
+                if item.container == "held" then
+                    chosen = item
+                    break
+                end
+            end
+            if not chosen then
+                for _, item in ipairs(snapshot and snapshot.items or {}) do
+                    if item.container == "inventory" then
+                        chosen = item
+                        break
+                    end
+                end
+            end
+            local drop_x, drop_y = self.gameplay_world.position(self.gameplay.hero)
+            if chosen and drop_x and drop_y then
+                self.items.move(chosen.id, { container = "world", x = drop_x, y = drop_y })
+            end
         end
 
         if render.assets_available() then
@@ -1344,6 +1366,28 @@ return {
         end
         local primary_pressed = input.pressed("pointer_primary")
         local primary_down = input.down("pointer_primary")
+        -- A cursor item is dropped by clicking the visible ground. The click is
+        -- pulled back to within drop reach of the hero so the authority accepts
+        -- it. Overlay halves and the belt sit outside `in_world`, so those
+        -- clicks still place or swap instead of dropping.
+        if self.__darkmagic_item_held and primary_pressed and self.player and self.world and self.items and in_world then
+            local drop_x, drop_y =
+                self.world:screen_to_subtile(pointer_x, pointer_y, camera_x, camera_y, target_x, target_y)
+            local reach = 3
+            local dx, dy = drop_x - hero_x, drop_y - hero_y
+            local distance = math.sqrt(dx * dx + dy * dy)
+            if distance > reach and distance > 0 then
+                drop_x = hero_x + dx * reach / distance
+                drop_y = hero_y + dy * reach / distance
+            end
+            local snapshot = self.items.snapshot()
+            for _, item in ipairs(snapshot and snapshot.items or {}) do
+                if item.container == "held" then
+                    self.items.move(item.id, { container = "world", x = drop_x, y = drop_y })
+                    break
+                end
+            end
+        end
         local held_skill_ready = update_held_skill_gate(self, "left", primary_pressed, primary_down)
         local stand_still = input.down("shift") or input.pressed("shift")
         if input.released("pointer_primary") or not primary_down then
