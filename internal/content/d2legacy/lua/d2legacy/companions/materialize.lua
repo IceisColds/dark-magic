@@ -6,6 +6,7 @@
 
 local ecs = require("engine.ecs/v1")
 local policy = require("d2legacy.companions.policy")
+local appearance = require("d2legacy.items.appearance")
 
 local M = {}
 
@@ -184,6 +185,9 @@ function M.actor(player, player_id, position, location, record, tick)
 end
 
 function M.item(layout, item)
+    -- Saved gear keeps the item code. The panel and the Paladin body both need
+    -- the inventory graphic and the equipped composite rebuilt from that code.
+    local look = appearance.for_code(item.code)
     return {
         ["d2legacy.item.identity"] = {
             owner = layout,
@@ -220,6 +224,13 @@ function M.item(layout, item)
             defense = item.defense or 0,
             base_defense_max = item.defense or 0,
             speed_penalty = 0,
+        },
+        ["d2legacy.item.presentation"] = {
+            inventory_dc6 = look.inventory_dc6,
+            world_dc6 = look.world_dc6,
+            world_animated = look.world_animated,
+            composite = look.composite,
+            weapon_class = look.weapon_class,
         },
     }
 end

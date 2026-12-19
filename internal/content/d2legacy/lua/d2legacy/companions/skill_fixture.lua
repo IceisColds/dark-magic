@@ -32,6 +32,8 @@ local function description(id, page, row, column, name)
         SkillRow = tostring(row),
         SkillColumn = tostring(column),
         ["str name"] = name,
+        IconCel = tostring(20 + (id % 10)),
+        HireableIconCel = tostring(id % 30),
     }
 end
 

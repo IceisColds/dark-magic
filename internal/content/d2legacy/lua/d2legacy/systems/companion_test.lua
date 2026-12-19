@@ -290,6 +290,13 @@ return test.suite({
                     end
                 end
                 test.expect(found):is_true()
+                local restored
+                for _, entity in ipairs(ecs.query({ all = { "d2legacy.item.identity" } })) do
+                    if ecs.get(entity, "d2legacy.item.identity"):get("id") == "cap" then
+                        restored = ecs.get(entity, "d2legacy.item.presentation")
+                    end
+                end
+                test.expect(restored ~= nil):is_true()
             end),
             test.expect_checkpoint_parity(1),
         }),

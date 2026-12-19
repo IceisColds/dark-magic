@@ -3,7 +3,8 @@
 -- The background is the mercenary inventory panel. Equipment wells use every
 -- player body slot, and the backpack grid sits beside that panel because the
 -- original merc sheet has no 10 by 4 inventory. Skill rows spend the points
--- the hireling has earned. Revive pays the player's carried gold.
+-- the hireling has earned. Each skill draws its PaSkillicon frame. The lower
+-- panel lists the live hireling stats. Revive pays the player's carried gold.
 
 local render = require("engine.render/v1")
 local input = require("engine.input/v1")
@@ -99,19 +100,38 @@ return {
         })
 
         self.status = text.create(self.root, "disabled", "Paladin hireling", screen.x + 16, screen.y + 8, width - 32)
+        -- NpcInv paints the hireling wells above an empty stat block. These lines
+        -- sit in that lower block, the same place a normal merc shows life and damage.
+        self.stats = {}
+        local stat_lines = { "life", "mana", "strength", "dexterity", "damage", "attack", "defense" }
+        local stat_top = screen.y + height - 168
+        for index, key in ipairs(stat_lines) do
+            self.stats[key] = text.create(
+                self.root,
+                "disabled",
+                "",
+                screen.x + 24,
+                stat_top + (index - 1) * 16,
+                width - 48,
+                "left"
+            )
+        end
         -- buysellbtn art is about 28 pixels wide. A label drawn on that button
         -- is clipped, and stacking every page beside the panel covered the pack.
         local page_name = { "Combat", "Offensive", "Defensive" }
         local tree_left = screen.x + width + 16
         local tree_top = screen.y + 52
         local column_width = 124
-        local row_height = 46
+        local row_height = 50
         self.skill_buttons = {}
         local function show_page(page)
             self.skill_page = page
             for _, entry in ipairs(self.skill_buttons) do
                 self.controls:set_visible(entry.id, entry.page == page)
                 entry.label:set_visible(entry.page == page)
+                if entry.icon then
+                    entry.icon:set_visible(entry.page == page)
+                end
             end
         end
         for page = 1, 3 do
@@ -156,7 +176,7 @@ return {
                     palette = "sky",
                     up_frame = 10,
                     down_frame = 11,
-                    x = x,
+                    x = x + column_width - 28,
                     y = y,
                     width = 28,
                     height = 20,
@@ -168,12 +188,20 @@ return {
                         hireling_items.allocate(skill_id)
                     end,
                 })
+                local icon
+                if skill.sheet and skill.icon then
+                    icon = render.create("modal", self.root)
+                    local icon_width = icon:set_dc6(skill.sheet, manifest.palettes.units, 0, skill.icon)
+                    local scale = 28 / math.max(icon_width or 48, 1)
+                    icon:set_scale(scale, scale)
+                    icon:set_position(x + 14, y + 14)
+                end
                 local label = text.create(
                     self.root,
                     "disabled",
                     skill.name,
                     x + column_width / 2,
-                    y + 22,
+                    y + 30,
                     column_width - 8,
                     "center"
                 )
@@ -181,6 +209,7 @@ return {
                     id = button_id,
                     page = page,
                     label = label,
+                    icon = icon,
                 }
             end
         end
@@ -242,15 +271,30 @@ return {
         if self.item_slots then
             item_slots.update(self.item_slots)
         end
-        local _, sheet = hireling_items.durable_id()
-        if self.status and sheet then
-            local state = sheet:get("alive") and "alive" or "dead"
+        local panel = hireling_items.panel()
+        if self.status and panel then
+            local state = panel.alive and "alive" or "dead"
             text.set(
                 self.status,
                 "disabled",
-                string.format("%s  Lv %d  %s", sheet:get("name"), sheet:get("level"), state),
+                string.format("%s  Lv %d  %s", panel.name, panel.level, state),
                 240
             )
+        end
+        if self.stats and panel then
+            text.set(self.stats.life, "disabled", string.format("Life %d / %d", panel.health, panel.max_health), 200, "left")
+            text.set(self.stats.mana, "disabled", string.format("Mana %d / %d", panel.mana, panel.max_mana), 200, "left")
+            text.set(self.stats.strength, "disabled", string.format("Strength %d", panel.strength), 200, "left")
+            text.set(self.stats.dexterity, "disabled", string.format("Dexterity %d", panel.dexterity), 200, "left")
+            text.set(
+                self.stats.damage,
+                "disabled",
+                string.format("Damage %d-%d", panel.damage_min, panel.damage_max),
+                200,
+                "left"
+            )
+            text.set(self.stats.attack, "disabled", string.format("Attack %d", panel.attack_rating), 200, "left")
+            text.set(self.stats.defense, "disabled", string.format("Defense %d", panel.defense), 200, "left")
         end
         self.controls:update()
         if input.pressed("cancel") or input.pressed("hireling") then

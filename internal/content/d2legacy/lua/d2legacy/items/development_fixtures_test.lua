@@ -153,5 +153,47 @@ return test.suite({
                 test.expect(quilted and quilted.composite):equals("TR=LIT")
             end),
         }),
+        test.case("short_sword_reads_the_weapons_alternate_gfx_column", {
+            test.run(function()
+                -- The shipped Weapons.txt header is alternateGfx. Armor.txt uses
+                -- alternategfx. Component 5 is the right-hand layer.
+                local rows = {
+                    ["data/global/excel/weapons.txt"] = {
+                        {
+                            code = "ssd",
+                            invwidth = "1",
+                            invheight = "3",
+                            cost = "466",
+                            invfile = "invssd",
+                            flippyfile = "flpssd",
+                            component = "5",
+                            alternateGfx = "ssd",
+                            wclass = "1hs",
+                            rangeadder = "1",
+                            mindam = "2",
+                            maxdam = "7",
+                        },
+                    },
+                    ["data/global/excel/armor.txt"] = {},
+                    ["data/global/excel/misc.txt"] = {},
+                    ["data/global/excel/Npc.txt"] = {},
+                }
+                test.mock_module("engine.records/v1", {
+                    load = function(path)
+                        return rows[path] or {}
+                    end,
+                }, { "load" })
+                test.unload_module("d2legacy.items.development_fixtures")
+                local fixtures = require("d2legacy.items.development_fixtures").build(true)
+                local sword
+                for _, item in ipairs(fixtures.items) do
+                    if item.id == "fixture-short-sword" then
+                        sword = item
+                    end
+                end
+                test.expect(sword and sword.composite):equals("RH=SSD")
+                test.expect(sword and sword.weapon_class):equals("1HS")
+            end),
+        }),
     },
 })

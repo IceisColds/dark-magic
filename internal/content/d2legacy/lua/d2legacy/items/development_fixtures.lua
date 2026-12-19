@@ -6,13 +6,9 @@
 -- host only says whether development fixtures are enabled.
 
 local records = require("engine.records/v1")
+local appearance = require("d2legacy.items.appearance")
 
 local M = {}
-
-local component_tokens = {
-    "HD", "TR", "LG", "RA", "LA", "RH", "LH", "SH",
-    "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8",
-}
 
 local function integer(value, fallback)
     local parsed = tonumber(value)
@@ -39,40 +35,11 @@ local function item_asset(name)
     return "data/global/items/" .. name .. ".dc6"
 end
 
-local function component_token(component)
-    component = string.upper(component or "")
-    for _, token in ipairs(component_tokens) do
-        if component == token then
-            return token
-        end
-    end
-    local index = tonumber(component)
-    return index and component_tokens[math.floor(index) + 1] or nil
-end
-
-local function composite(component, appearance)
-    appearance = string.upper(appearance or "")
-    if appearance == "" then
-        return ""
-    end
-    local token = component_token(component)
-    return token and token .. "=" .. appearance or ""
-end
-
 -- Body layers only ship LIT, MED, and HVY art. Armor.txt names that class in
--- Torso, Legs, rArm, and lArm. alternategfx is the item code, which is valid
--- for helmets, shields, and weapons and is not a torso filename.
-local armor_class = { ["0"] = "LIT", ["1"] = "MED", ["2"] = "HVY" }
-local body_column = { TR = "Torso", LG = "Legs", RA = "rArm", LA = "lArm" }
-
+-- Torso, Legs, rArm, and lArm. The graphic column is valid for helmets,
+-- shields, and weapons and is not a torso filename.
 local function armor_composite(row)
-    local token = component_token(row.component)
-    local column = token and body_column[token]
-    if not column then
-        return composite(row.component, row.alternategfx)
-    end
-    local class = armor_class[row[column] or row[string.lower(column)] or ""]
-    return class and (token .. "=" .. class) or ""
+    return appearance.armor_composite(row)
 end
 
 local function common(id, row)
@@ -106,8 +73,11 @@ local function weapon_items(items, weapons)
     end
     local inventory = common("fixture-short-sword", row)
     inventory.body_slots = "rarm,larm"
-    inventory.composite = composite(row.component, row.alternategfx)
-    inventory.weapon_class = string.upper(row.wclass or "")
+    inventory.composite = appearance.composite(
+        appearance.field(row, "component"),
+        appearance.field(row, "alternategfx", "alternateGfx")
+    )
+    inventory.weapon_class = string.upper(appearance.field(row, "wclass"))
     inventory.melee_range = 1 + integer(row.rangeadder)
     inventory.physical_min = integer(row.mindam) * 256
     inventory.physical_max = integer(row.maxdam) * 256

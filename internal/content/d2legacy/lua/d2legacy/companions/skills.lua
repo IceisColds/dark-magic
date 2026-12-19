@@ -25,7 +25,14 @@ local skill_columns = {
     "lvlmana",
     "manashift",
 }
-local description_columns = { "skilldesc", "SkillPage", "SkillRow", "SkillColumn", "str name" }
+local description_columns = {
+    "skilldesc",
+    "SkillPage",
+    "SkillRow",
+    "SkillColumn",
+    "str name",
+    "IconCel",
+}
 
 local cached
 
@@ -68,12 +75,17 @@ local function load_tree()
             if id >= 0 and description then
                 local page = whole(description.SkillPage, 1)
                 local aura = row.aura == "1"
+                -- IconCel is the PaSkillicon frame. HireableIconCel names a
+                -- different hireable sheet, and Paladin rows leave it empty.
+                local icon = whole(description.IconCel, 0)
                 local skill = {
                     id = id,
                     name = row.skill or "",
                     page = page,
                     row = whole(description.SkillRow, 0),
                     column = whole(description.SkillColumn, 0),
+                    icon = icon,
+                    sheet = "data/global/ui/SPELLS/PaSkillicon.DC6",
                     reqlevel = math.max(1, whole(row.reqlevel, 1)),
                     max_level = whole(row.maxlvl, 0) > 0 and whole(row.maxlvl, 20) or 20,
                     prerequisite_names = { row.reqskill1, row.reqskill2, row.reqskill3 },

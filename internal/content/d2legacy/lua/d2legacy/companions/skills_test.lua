@@ -7,6 +7,14 @@ return test.suite({
     tier = "fast",
     records = fixture.records,
     cases = {
+        test.case("each_skill_keeps_its_hireling_icon", function(t)
+            t:run(function()
+                local skills = require("d2legacy.companions.skills")
+                local sacrifice = skills.skill(96)
+                test.expect(sacrifice.icon):equals(26)
+                test.expect(sacrifice.sheet):equals("data/global/ui/SPELLS/PaSkillicon.DC6")
+            end)
+        end),
         test.case("the_loaded_tree_has_all_three_paladin_tabs", function(t)
             t:run(function()
                 local skills = require("d2legacy.companions.skills")
