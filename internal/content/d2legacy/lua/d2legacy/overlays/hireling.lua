@@ -20,7 +20,49 @@ local skills = require("d2legacy.companions.skills")
 local manifest = assert(data.load_manifest("manifests/presentation.v1.json", "d2legacy.presentation/v1"))
 local screen = manifest.screens.hireling
 
-local body_slots = { "head", "neck", "tors", "rarm", "larm", "glov", "belt", "feet", "rrin", "lrin" }
+-- NpcInv only paints wells for the original mercenary slots. The other body
+-- slots still accept gear, so they sit in a row under the panel.
+local extra_slots = { "neck", "glov", "belt", "feet", "rrin", "lrin" }
+
+local function number(record, key)
+    return assert(tonumber(record[key]), "Inventory.txt field is not numeric: " .. key)
+end
+
+local function hireling_record()
+    local records = require("engine.records/v1")
+    local wanted = screen.item_slots.record_class
+    for _, row in ipairs(assert(records.load(screen.item_slots.records))) do
+        if row.class == wanted then
+            return row
+        end
+    end
+    error("Inventory.txt has no " .. wanted .. " record")
+end
+
+local function slot_geometry(record, height)
+    -- Inventory.txt stores screen coordinates for the record's own panel
+    -- origin. Shift them when this overlay places NpcInv somewhere else.
+    local origin_x = screen.x - number(record, "invLeft")
+    local origin_y = screen.y - number(record, "invTop")
+    local geometry = {}
+    for _, slot in ipairs(screen.item_slots.slots) do
+        geometry[slot.body_loc] = {
+            x = number(record, slot.prefix .. "Left") + origin_x,
+            y = number(record, slot.prefix .. "Top") + origin_y,
+            width = number(record, slot.prefix .. "Width"),
+            height = number(record, slot.prefix .. "Height"),
+        }
+    end
+    for index, slot in ipairs(extra_slots) do
+        geometry[slot] = {
+            x = screen.x + 16 + (index - 1) * 48,
+            y = screen.y + height + 8,
+            width = 40,
+            height = 40,
+        }
+    end
+    return geometry
+end
 
 return {
     blocks_update_below = true,
@@ -37,17 +79,7 @@ return {
         local width, height = self.panel:set_dc6_combined(screen.sheet, palette, 0, 0)
         self.panel:set_position(screen.x + width / 2, screen.y + height / 2)
 
-        local geometry = {}
-        for index, slot in ipairs(body_slots) do
-            local column = (index - 1) % 2
-            local row = math.floor((index - 1) / 2)
-            geometry[slot] = {
-                x = screen.x + 24 + column * 70,
-                y = screen.y + 36 + row * 48,
-                width = 56,
-                height = 42,
-            }
-        end
+        local geometry = slot_geometry(hireling_record(), height)
         self.item_slots = item_slots.create(self.root, self.controls, {
             items = hireling_items,
             container = "equipment",

@@ -11,7 +11,7 @@ make play-combat-lab
 ```
 
 - **F7** hires the Paladin beside you. A second press does nothing while that merc exists, including while it is dead.
-- **F9** opens the merc screen: every body slot, a 10 by 4 backpack, the three Paladin skill tabs, and Revive.
+- **F9** opens the merc screen: every body slot, a 10 by 4 backpack, the three Paladin skill tabs, and Revive. Helm, armor, weapon, and shield use the `Inventory.txt` Hireling wells on `NpcInv.dc6`. The other body slots sit in a row under that panel.
 - **F8** still gives the nearest dropped item if it is within pickup range. Drops closer to the merc than to you are picked up on their own. A free body slot is filled before the backpack.
 - The lab pack already holds a short sword, a cap, quilted armor, and a buckler when those rows exist in the game data, plus a healing potion. Close the merc screen first. **I** opens your inventory. Click an item, then click the ground beside your character: that click sends `item.move` into the `world` container. The item lands at the cursor, pulled back to 3 subtiles from you if the click is farther. **F10** does the same at your feet for the cursor item, or for the first backpack item if your hands are empty. Then **F8**, or walk the Paladin onto the drop.
 - To repeat that drop without clicking, run `make test-combat-lab-drop-loop`. It reruns the drop suites, then, when `MPQ_DIRECTORY` is set, launches Combat Lab, presses F10 after the hero appears, and fails if the client exits. `COMBAT_LAB_DROP_LOOPS` sets the pass count. Without game data, the windowed half is skipped and the headless suites still run.
