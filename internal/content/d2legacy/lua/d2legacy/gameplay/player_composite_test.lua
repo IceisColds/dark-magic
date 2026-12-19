@@ -17,12 +17,15 @@ local function install_render_fixture()
                     { type = "HD", weapon_class = "1ht" },
                     { type = "RA", weapon_class = "hth" },
                     { type = "RH", weapon_class = "hth" },
+                    { type = "TR", weapon_class = "hth" },
                 },
             }
         end,
         asset_exists = function(path)
             return path == "data/global/chars/AM/HD/AMHDLITWL1HT.dcc"
                 or path == "data/global/chars/AM/RA/AMRALITWLHTH.dcc"
+                or path == "data/global/chars/AM/RH/AMRHSSDWLHTH.dcc"
+                or path == "data/global/chars/AM/TR/AMTRLITWLHTH.dcc"
         end,
         animdata_info = function(key)
             test.assert(
@@ -91,6 +94,18 @@ local function assert_equipped_recipe(adapter)
         equipped.components.RH == "data/global/chars/AM/RH/AMRHSSDWLHTH.dcc",
         [=[equipped.components.RH == "data/global/chars/AM/RH/AMRHSSDWLHTH.dcc"]=]
     )
+end
+
+local function missing_body_art_falls_back_to_light()
+    install_render_fixture()
+    local adapter = require("d2legacy.gameplay.player_composite")
+    local armor = fixtures.item({
+        container = "equipment",
+        slot = "tors",
+        composite = "TR=QLT",
+    })
+    local equipped = adapter.resolve(player_recipe(3), fixtures.equipment({ items = { armor } }))
+    test.expect(equipped.components.TR):equals("data/global/chars/AM/TR/AMTRLITWLHTH.dcc")
 end
 
 local function assert_playback_events(adapter)
@@ -191,6 +206,9 @@ return test.suite({
         }),
         test.case("movement_stats_not_integrated_distance_drive_animation_playback", {
             { run = movement_stats_not_integrated_distance_drive_animation_playback },
+        }),
+        test.case("missing_body_art_falls_back_to_light", {
+            { run = missing_body_art_falls_back_to_light },
         }),
     },
 })

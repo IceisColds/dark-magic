@@ -102,7 +102,18 @@ local function resolve_appearance(authority, equipped, equipped_weapon_class)
         local component = upper(layer.type)
         local appearance = equipped[component]
         if appearance then
-            components[component] = component_path(token, component, appearance, mode, upper(layer.weapon_class))
+            local path = component_path(token, component, appearance, mode, upper(layer.weapon_class))
+            -- A missing equipped file used to reach set_cof_animation and close
+            -- the client. Body art falls back to the light class when the
+            -- requested appearance was never shipped.
+            if render.asset_exists(path) then
+                components[component] = path
+            else
+                local candidate = component_path(token, component, "LIT", mode, upper(layer.weapon_class))
+                if render.asset_exists(candidate) then
+                    components[component] = candidate
+                end
+            end
         else
             -- OpenDiablo2 tries the default LIT variant for every authored COF
             -- layer. This matters for class-specific body pieces: Necromancer

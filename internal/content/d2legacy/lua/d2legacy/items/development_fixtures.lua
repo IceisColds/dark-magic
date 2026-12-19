@@ -39,20 +39,40 @@ local function item_asset(name)
     return "data/global/items/" .. name .. ".dc6"
 end
 
+local function component_token(component)
+    component = string.upper(component or "")
+    for _, token in ipairs(component_tokens) do
+        if component == token then
+            return token
+        end
+    end
+    local index = tonumber(component)
+    return index and component_tokens[math.floor(index) + 1] or nil
+end
+
 local function composite(component, appearance)
     appearance = string.upper(appearance or "")
     if appearance == "" then
         return ""
     end
-    component = string.upper(component or "")
-    for _, token in ipairs(component_tokens) do
-        if component == token then
-            return token .. "=" .. appearance
-        end
-    end
-    local index = tonumber(component)
-    local token = index and component_tokens[math.floor(index) + 1]
+    local token = component_token(component)
     return token and token .. "=" .. appearance or ""
+end
+
+-- Body layers only ship LIT, MED, and HVY art. Armor.txt names that class in
+-- Torso, Legs, rArm, and lArm. alternategfx is the item code, which is valid
+-- for helmets, shields, and weapons and is not a torso filename.
+local armor_class = { ["0"] = "LIT", ["1"] = "MED", ["2"] = "HVY" }
+local body_column = { TR = "Torso", LG = "Legs", RA = "rArm", LA = "lArm" }
+
+local function armor_composite(row)
+    local token = component_token(row.component)
+    local column = token and body_column[token]
+    if not column then
+        return composite(row.component, row.alternategfx)
+    end
+    local class = armor_class[row[column] or row[string.lower(column)] or ""]
+    return class and (token .. "=" .. class) or ""
 end
 
 local function common(id, row)
@@ -112,7 +132,7 @@ local function armor_items(items, armor)
     hireling.body_slots = "head"
     hireling.defense = integer(row.minac)
     hireling.speed_penalty = integer(row.speed)
-    hireling.composite = composite(row.component, row.alternategfx)
+    hireling.composite = armor_composite(row)
     append(items, hireling, {container = "hireling", slot = "head"})
 
     local vendor = {}
@@ -134,7 +154,7 @@ local function armor_items(items, armor)
             piece.body_slots = entry.slots
             piece.defense = integer(row.minac)
             piece.speed_penalty = integer(row.speed)
-            piece.composite = composite(row.component, row.alternategfx)
+            piece.composite = armor_composite(row)
             append(items, piece, { container = "inventory", x = entry.x, y = entry.y })
         end
     end

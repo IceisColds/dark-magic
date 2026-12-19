@@ -102,5 +102,56 @@ return test.suite({
                 )
             end),
         }),
+        test.case("body_armor_uses_the_light_medium_heavy_appearance", {
+            test.run(function()
+                -- Quilted armor's alternategfx is QLT. Paladin torso art only
+                -- ships LIT, MED, and HVY, so the body class has to come from
+                -- the armor row rather than that item code.
+                local rows = {
+                    ["data/global/excel/weapons.txt"] = {},
+                    ["data/global/excel/armor.txt"] = {
+                        {
+                            code = "cap",
+                            invwidth = "2",
+                            invheight = "2",
+                            cost = "64",
+                            invfile = "invcap",
+                            flippyfile = "flpcap",
+                            component = "0",
+                            alternategfx = "CAP",
+                        },
+                        {
+                            code = "qui",
+                            invwidth = "2",
+                            invheight = "3",
+                            cost = "100",
+                            invfile = "invqui",
+                            flippyfile = "flpqui",
+                            component = "1",
+                            alternategfx = "QLT",
+                            Torso = "0",
+                            minac = "3",
+                            speed = "0",
+                        },
+                    },
+                    ["data/global/excel/misc.txt"] = {},
+                    ["data/global/excel/Npc.txt"] = {},
+                }
+                test.mock_module("engine.records/v1", {
+                    load = function(path)
+                        return rows[path] or {}
+                    end,
+                }, { "load" })
+                test.unload_module("d2legacy.items.development_fixtures")
+                local fixtures = require("d2legacy.items.development_fixtures").build(true)
+                local quilted
+                for _, item in ipairs(fixtures.items) do
+                    if item.id == "fixture-quilted-armor" then
+                        quilted = item
+                    end
+                end
+                test.expect(quilted and quilted.composite):equals("TR=LIT")
+            end),
+        }),
     },
 })
