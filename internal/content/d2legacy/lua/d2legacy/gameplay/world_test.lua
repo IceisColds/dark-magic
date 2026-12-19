@@ -203,6 +203,105 @@ return test.suite({
                 )
             end),
         }),
+        test.case("hireling_snapshot_keeps_the_equipped_sword_class_and_composite", {
+            test.run(function()
+                local ecs = require("engine.ecs/v1")
+                require("d2legacy.components.companion").register()
+                require("d2legacy.components.items").register()
+                require("d2legacy.components.shared").register()
+                local layout = ecs.create({
+                    ["d2legacy.items.layout"] = {
+                        owner = "hireling:local-player",
+                        inventory_width = 10,
+                        inventory_height = 4,
+                        stash_width = 0,
+                        stash_height = 0,
+                        cube_width = 0,
+                        cube_height = 0,
+                        belt_capacity = 0,
+                        active_weapon_set = 0,
+                        vendor_width = 0,
+                        vendor_height = 0,
+                        carried_gold = 0,
+                        stashed_gold = 0,
+                    },
+                })
+                ecs.create({
+                    ["d2legacy.companion"] = {
+                        durable_id = "hireling:local-player",
+                        name = "Paladin",
+                        player_id = "local-player",
+                        class_name = "Paladin",
+                        level = 1,
+                        experience = 0,
+                        alive = true,
+                        mana = 20,
+                        max_mana = 20,
+                        active_aura = 0,
+                        attack_skill = 0,
+                        strength = 25,
+                        dexterity = 20,
+                        base_defense = 0,
+                        base_attack_rating = 0,
+                        base_attack_min = 1,
+                        base_attack_max = 2,
+                        base_attack_range = 2,
+                        follow_distance = 4,
+                        stop_distance = 2,
+                        leash_distance = 20,
+                        aggro_radius = 8,
+                        speed = 6,
+                        pickup_radius = 2,
+                        state = "follow",
+                        target_id = "",
+                        next_think_tick = 0,
+                        think_interval = 5,
+                    },
+                    ["d2legacy.world.position"] = { x = 4, y = 6 },
+                    ["d2legacy.world.velocity"] = { x = 0, y = 0 },
+                    ["d2legacy.world.facing"] = { direction = 0, directions = 16 },
+                    ["d2legacy.world.location"] = { act = 1, level_id = 1 },
+                })
+                ecs.create({
+                    ["d2legacy.item.identity"] = {
+                        owner = layout,
+                        id = "fixture-short-sword",
+                        code = "ssd",
+                        item_types = "",
+                        material_flags = 0,
+                        identified = true,
+                        width = 1,
+                        height = 3,
+                        body_slots = "rarm,larm",
+                        belt_eligible = false,
+                        base_cost = 0,
+                        applied_services = "",
+                    },
+                    ["d2legacy.item.placement"] = {
+                        container = "equipment",
+                        x = 0,
+                        y = 0,
+                        slot = "rarm",
+                        belt_slot = 0,
+                        weapon_set = 0,
+                        page = 0,
+                    },
+                    ["d2legacy.item.presentation"] = {
+                        inventory_dc6 = "data/global/items/invssd.dc6",
+                        world_dc6 = "",
+                        world_animated = false,
+                        composite = "RH=SSD",
+                        weapon_class = "1HS",
+                    },
+                })
+                local world = require("d2legacy.gameplay.world")
+                local snapshots = world.hireling_snapshots()
+                test.expect(#snapshots):equals(1)
+                test.expect(snapshots[1].items.items[1].composite):equals("RH=SSD")
+                test.expect(snapshots[1].items.items[1].weapon_class):equals("1HS")
+                test.expect(snapshots[1].items.items[1].slot):equals("rarm")
+            end),
+        }),
         test.case("connected_roster_keeps_peers_and_excludes_the_authenticated_owner", {
             test.run(function()
                 local ecs = require("engine.ecs/v1")

@@ -60,6 +60,37 @@ local function component_path(token, component, appearance, mode, weapon_class)
     )
 end
 
+-- Prefer the COF layer's own class. Some layers name a class whose file was
+-- never shipped; the resolved unit class is the next suffix that can exist.
+local function class_order(layer_class, unit_class)
+    local order = {}
+    local function add(value)
+        local class = upper(value or "")
+        if class == "" then
+            return
+        end
+        for _, seen in ipairs(order) do
+            if seen == class then
+                return
+            end
+        end
+        order[#order + 1] = class
+    end
+    add(layer_class)
+    add(unit_class)
+    return order
+end
+
+local function first_existing(token, component, appearance, mode, classes)
+    for _, class in ipairs(classes) do
+        local path = component_path(token, component, appearance, mode, class)
+        if render.asset_exists(path) then
+            return path
+        end
+    end
+    return nil
+end
+
 -- Resolve equipment overrides. For every remaining COF layer, the resolver
 -- later probes Diablo II's default "lit" appearance. The COF layer supplies
 -- each component's own weapon-class suffix; those suffixes are not always the
@@ -101,26 +132,25 @@ local function resolve_appearance(authority, equipped, equipped_weapon_class)
     for _, layer in ipairs(info.layers) do
         local component = upper(layer.type)
         local appearance = equipped[component]
+        local classes = class_order(layer.weapon_class, weapon_class)
         if appearance then
-            local path = component_path(token, component, appearance, mode, upper(layer.weapon_class))
             -- A missing equipped file used to reach set_cof_animation and close
-            -- the client. Body art falls back to the light class when the
-            -- requested appearance was never shipped.
-            if render.asset_exists(path) then
+            -- the client. Try the unit weapon class before the light fallback.
+            -- Paladin sword art, for example, ships only as PARHSSD*1HS.
+            local path = first_existing(token, component, appearance, mode, classes)
+            if not path and appearance ~= "LIT" then
+                path = first_existing(token, component, "LIT", mode, classes)
+            end
+            if path then
                 components[component] = path
-            else
-                local candidate = component_path(token, component, "LIT", mode, upper(layer.weapon_class))
-                if render.asset_exists(candidate) then
-                    components[component] = candidate
-                end
             end
         else
             -- OpenDiablo2 tries the default LIT variant for every authored COF
             -- layer. This matters for class-specific body pieces: Necromancer
             -- S1/S2 are real forearm/overlay DCCs, while his empty SH layer has
             -- no file and must simply be skipped.
-            local candidate = component_path(token, component, "LIT", mode, upper(layer.weapon_class))
-            if render.asset_exists(candidate) then
+            local candidate = first_existing(token, component, "LIT", mode, classes)
+            if candidate then
                 components[component] = candidate
             end
         end

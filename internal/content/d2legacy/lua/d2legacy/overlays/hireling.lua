@@ -92,50 +92,99 @@ return {
             columns = 10,
             rows = 4,
             left = screen.x + width + 16,
-            top = screen.y + 48,
+            top = screen.y + 348,
             cell_width = 29,
             cell_height = 29,
             palette = manifest.palettes.units,
         })
 
         self.status = text.create(self.root, "disabled", "Paladin hireling", screen.x + 16, screen.y + 8, width - 32)
-        local page_name = { "Combat", "Offensive auras", "Defensive auras" }
-        local shown = { 0, 0, 0 }
+        -- buysellbtn art is about 28 pixels wide. A label drawn on that button
+        -- is clipped, and stacking every page beside the panel covered the pack.
+        local page_name = { "Combat", "Offensive", "Defensive" }
+        local tree_left = screen.x + width + 16
+        local tree_top = screen.y + 52
+        local column_width = 124
+        local row_height = 46
+        self.skill_buttons = {}
+        local function show_page(page)
+            self.skill_page = page
+            for _, entry in ipairs(self.skill_buttons) do
+                self.controls:set_visible(entry.id, entry.page == page)
+                entry.label:set_visible(entry.page == page)
+            end
+        end
+        for page = 1, 3 do
+            local tab_id = "skill-page-" .. page
+            button.create(self.root, self.controls, tab_id, {
+                sheet = "data/global/ui/PANEL/buysellbtn.DC6",
+                palette = "sky",
+                up_frame = 10,
+                down_frame = 11,
+                x = tree_left + (page - 1) * column_width,
+                y = screen.y + 16,
+                width = 28,
+                height = 20,
+                label = page_name[page],
+            }, page_name[page], {
+                layer = "modal",
+                show_label = false,
+                on_activate = function()
+                    show_page(page)
+                end,
+            })
+            text.create(
+                self.root,
+                "disabled",
+                page_name[page],
+                tree_left + (page - 1) * column_width + 48,
+                screen.y + 18,
+                88
+            )
+        end
         for _, skill in ipairs(skills.tree()) do
             local page = skill.page
             if page >= 1 and page <= 3 then
-                shown[page] = shown[page] + 1
+                local column = math.max(skill.column or 1, 1)
+                local row = math.max(skill.row or 1, 1)
                 local skill_id = skill.id
-                local label = skill.name
-                button.create(self.root, self.controls, "skill-" .. skill_id, {
+                local button_id = "skill-" .. skill_id
+                local x = tree_left + (column - 1) * column_width
+                local y = tree_top + (row - 1) * row_height
+                button.create(self.root, self.controls, button_id, {
                     sheet = "data/global/ui/PANEL/buysellbtn.DC6",
                     palette = "sky",
                     up_frame = 10,
                     down_frame = 11,
-                    x = screen.x + width + 8 + (page - 1) * 150,
-                    y = screen.y + 36 + shown[page] * 22,
+                    x = x,
+                    y = y,
                     width = 28,
                     height = 20,
-                    label = label,
-                }, label, {
+                    label = skill.name,
+                }, skill.name, {
                     layer = "modal",
-                    show_label = true,
+                    show_label = false,
                     on_activate = function()
                         hireling_items.allocate(skill_id)
                     end,
                 })
-                if shown[page] == 1 then
-                    text.create(
-                        self.root,
-                        "disabled",
-                        page_name[page],
-                        screen.x + width + 8 + (page - 1) * 150,
-                        screen.y + 16,
-                        140
-                    )
-                end
+                local label = text.create(
+                    self.root,
+                    "disabled",
+                    skill.name,
+                    x + column_width / 2,
+                    y + 22,
+                    column_width - 8,
+                    "center"
+                )
+                self.skill_buttons[#self.skill_buttons + 1] = {
+                    id = button_id,
+                    page = page,
+                    label = label,
+                }
             end
         end
+        show_page(1)
         button.create(
             self.root,
             self.controls,
