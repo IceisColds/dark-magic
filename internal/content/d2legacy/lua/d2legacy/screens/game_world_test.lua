@@ -245,6 +245,77 @@ return test.suite({
                 test.expect(moved[1].destination.y):equals(12)
             end)
         end),
+        test.case("a_fractional_ground_click_keeps_the_click_subtile", function(t)
+            t:run(function()
+                local frame = { pressed = true, down = true }
+                local scene, instance = fixture(frame)
+                local moved = {}
+                instance.items = {
+                    snapshot = function()
+                        return { items = { { id = "fixture-short-sword", container = "held" } } }
+                    end,
+                    move = function(id, destination)
+                        moved[#moved + 1] = { id = id, destination = destination }
+                    end,
+                }
+                instance.__darkmagic_item_held = true
+                instance.interaction = {
+                    dialogue = function()
+                        return { active = false }
+                    end,
+                }
+                instance.gameplay.hero, instance.gameplay.camera = {}, {}
+                instance.gameplay_world = {
+                    bind = function()
+                        return true
+                    end,
+                    position = function()
+                        return 12, 12
+                    end,
+                    refresh_camera_settings = function() end,
+                    skill_action_active = function()
+                        return false
+                    end,
+                }
+                instance.targeting = {
+                    selectable_at = function()
+                        return nil
+                    end,
+                }
+                instance.world = {
+                    screen_to_subtile = function()
+                        return 13.25, 12.75
+                    end,
+                    subtile_to_pixel = function(_, x, y)
+                        return x, y
+                    end,
+                    entity_depth = function()
+                        return 1
+                    end,
+                    line_clear = function()
+                        return true
+                    end,
+                }
+                instance.hero = { set_z = function() end, set_position = function() end }
+                instance.world_canvas_width, instance.world_canvas_height = 800, 600
+                instance.player = {
+                    request_move = function()
+                        error("a held item click must not walk")
+                    end,
+                    movement_pending = function()
+                        return false
+                    end,
+                    request_skill = function()
+                        error("a held item click must not attack")
+                    end,
+                }
+                scene.update(instance, 0, true, true)
+                test.expect(#moved):equals(1)
+                test.expect(moved[1].destination.container):equals("world")
+                test.expect(moved[1].destination.x):equals(13.25)
+                test.expect(moved[1].destination.y):equals(12.75)
+            end)
+        end),
         test.case("dialogue_open_hides_the_previous_world_hover_label", function(t)
             t:run(function()
                 local scene, instance, calls = fixture()

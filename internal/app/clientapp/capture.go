@@ -44,5 +44,5 @@ func (app *application) startCapture() error {
 func (app *application) captureWorkPending() bool {
 	preloadsPending := app.renderCapability != nil && app.renderCapability.Diagnostics().PreloadsPending > 0
 
-	return preloadsPending || app.pointerAcceptance.Busy()
+	return preloadsPending || app.pointerAcceptance.Busy() || app.itemDropAcceptance.Busy()
 }

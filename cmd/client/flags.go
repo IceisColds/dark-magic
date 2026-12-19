@@ -25,6 +25,7 @@ type clientFlags struct {
 	fixtureWorldLevel   *int
 	fixtureWorldSpawn   *string
 	fixturePointerMove  *bool
+	fixtureItemDrop     *bool
 	outputPalette       *string
 	viewportFit         *string
 	nativeResolution    *bool
@@ -152,6 +153,11 @@ func registerFixtureFlags(flags *clientFlags) {
 		false,
 		"development-only click-to-move acceptance before capture",
 	)
+	flags.fixtureItemDrop = flag.Bool(
+		"fixture-item-drop",
+		false,
+		"development-only drop of a fixture pack item before capture",
+	)
 }
 
 // registerDisplayFlags defines host presentation policy that must be selected
@@ -213,6 +219,7 @@ func (flags clientFlags) config() (clientConfig, error) {
 		fixtureWorldLevel:     *flags.fixtureWorldLevel,
 		fixtureWorldSpawn:     *flags.fixtureWorldSpawn,
 		fixturePointerMove:    *flags.fixturePointerMove,
+		fixtureItemDrop:       *flags.fixtureItemDrop,
 		outputPalette:         *flags.outputPalette,
 		viewportFit:           *flags.viewportFit,
 		nativeResolution:      *flags.nativeResolution,

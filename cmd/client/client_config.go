@@ -17,6 +17,7 @@ type clientConfig struct {
 	fixtureWorldLevel     int
 	fixtureWorldSpawn     string
 	fixturePointerMove    bool
+	fixtureItemDrop       bool
 	outputPalette         string
 	viewportFit           string
 	nativeResolution      bool

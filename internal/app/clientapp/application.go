@@ -58,6 +58,7 @@ type Options struct {
 	FixtureWorldLevel      int
 	FixtureWorldSpawn      string
 	FixturePointerMove     bool
+	FixtureItemDrop        bool
 	GameDifficulty         int
 	OutputPalette          string
 	ViewportFit            string
@@ -156,15 +157,16 @@ type application struct {
 	commandSource        func(uint64) []simulation.Command
 
 	// World state shared by local and remote presentation paths.
-	worldMu           sync.RWMutex
-	gameWorlds        map[int]*gameworld.Map
-	gameWorldZones    map[int]*worldgen.Zone
-	gameWorldSpawns   map[int][2]float64
-	activeWorldLevel  int
-	loading           *loadcore.Coordinator
-	pointerAcceptance *pointerMovementAcceptance
-	network           *networkController
-	realm             *realmController
+	worldMu            sync.RWMutex
+	gameWorlds         map[int]*gameworld.Map
+	gameWorldZones     map[int]*worldgen.Zone
+	gameWorldSpawns    map[int][2]float64
+	activeWorldLevel   int
+	loading            *loadcore.Coordinator
+	pointerAcceptance  *pointerMovementAcceptance
+	itemDropAcceptance *itemDropAcceptance
+	network            *networkController
+	realm              *realmController
 
 	// Runtime composition and developer tooling.
 	components      *host.Manager

@@ -3,6 +3,7 @@ package clientapp
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
@@ -33,7 +34,7 @@ func newApplication(options Options) *application {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 
-	return &application{
+	app := &application{
 		options:     options,
 		ctx:         ctx,
 		stop:        stop,
@@ -42,6 +43,11 @@ func newApplication(options Options) *application {
 		stopOverlay: noCleanup,
 		stopCapture: noCleanup,
 	}
+	if options.FixtureItemDrop {
+		app.itemDropAcceptance = newItemDropAcceptance()
+	}
+
+	return app
 }
 
 // runWindow treats native loop exit and asynchronous scene failure as peers.
@@ -61,6 +67,9 @@ func (app *application) runWindow() error {
 func (app *application) reportSceneError(err error) {
 	select {
 	case app.sceneErrors <- err:
+		// The window closes immediately, so write the cause now. A later slog
+		// line is easy to miss when the process exits on the next frame.
+		fmt.Fprintf(os.Stderr, "scene error: %v\n", err)
 		app.stop()
 	default:
 		// The first error identifies the earliest broken frame stage.
