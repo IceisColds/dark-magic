@@ -83,9 +83,10 @@ function button.create(root, manager, id, definition, label, options)
     local draw = function() end
     local draw_label = function() end
     local help
+    local pieces = {}
+    local label_node
 
     if render.assets_available() then
-        local pieces = {}
         local palette = assert(manifest.palettes[definition.palette], "unknown button palette")
 
         -- Allocate one retained render node per side-by-side frame piece.
@@ -143,7 +144,7 @@ function button.create(root, manager, id, definition, label, options)
         end
 
         if options.show_label ~= false then
-            local label_node = render.create(layer, root)
+            label_node = render.create(layer, root)
             label_node:set_z(z + 1)
             label_node:set_blend(text_blend)
 
@@ -205,6 +206,17 @@ function button.create(root, manager, id, definition, label, options)
         end,
 
         on_state = function(_, state)
+            local visible = state ~= "hidden"
+            for _, piece in ipairs(pieces) do
+                piece:set_visible(visible)
+            end
+            if label_node then
+                label_node:set_visible(visible)
+            end
+            if not visible then
+                return
+            end
+
             local pressed = state == "pressed"
             local highlighted = state == "focused" or state == "hover"
 

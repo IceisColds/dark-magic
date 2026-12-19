@@ -1,4 +1,4 @@
-.PHONY: test test-lua test-lua-hardening test-lua-format test-lua-syntax test-network-hardening test-network-soak test-network-fuzz architecture test-race fmt lint vet build-client-backends d2legacy ds1-editor-assets bik-view presentation-coverage skill-behavior-coverage skill-evidence profile profile-acceptance profile-render-backends profile-check realm-up realm-down realm-fresh-install realm-drain-game realm-mailpit-up realm-mailpit-down realm-test-production capture capture-all capture-game-world capture-game-world-movement capture-game-world-panels capture-blood-moor capture-act1-seam capture-cold-plains-seam capture-monster-lab capture-missile-lab capture-combat-lab capture-spell-lab capture-warp-lab play-game-world play-monster-lab play-missile-lab play-combat-lab play-spell-lab play-warp-lab
+.PHONY: test test-lua test-lua-hardening test-lua-format test-lua-syntax test-network-hardening test-network-soak test-network-fuzz architecture test-race fmt lint vet build-client-backends d2legacy ds1-editor-assets bik-view presentation-coverage skill-behavior-coverage skill-evidence profile profile-acceptance profile-render-backends profile-check realm-up realm-down realm-fresh-install realm-drain-game realm-mailpit-up realm-mailpit-down realm-test-production capture capture-all capture-game-world capture-game-world-movement capture-game-world-panels capture-blood-moor capture-act1-seam capture-cold-plains-seam capture-monster-lab capture-missile-lab capture-combat-lab capture-spell-lab capture-warp-lab play-game-world play-monster-lab play-missile-lab play-combat-lab play-spell-lab play-warp-lab test-combat-lab-drop-loop
 
 test:
 	go test ./...
@@ -197,6 +197,12 @@ play-missile-lab:
 
 play-combat-lab:
 	go run -tags ffmpeg ./cmd/client --start-scene combat_lab --fixture-characters 1 --fixture-world-level 2
+
+# Repeat the drop suites, then relaunch Combat Lab with an injected drop.
+# The windowed half runs only when MPQ_DIRECTORY points at classic game data.
+COMBAT_LAB_DROP_LOOPS ?= 5
+test-combat-lab-drop-loop:
+	COMBAT_LAB_DROP_LOOPS="$(COMBAT_LAB_DROP_LOOPS)" ./scripts/combat-lab-drop-loop.sh
 
 play-spell-lab:
 	go run -tags ffmpeg ./cmd/client --start-scene spell_lab

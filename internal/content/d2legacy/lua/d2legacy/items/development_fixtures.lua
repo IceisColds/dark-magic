@@ -6,13 +6,9 @@
 -- host only says whether development fixtures are enabled.
 
 local records = require("engine.records/v1")
+local appearance = require("d2legacy.items.appearance")
 
 local M = {}
-
-local component_tokens = {
-    "HD", "TR", "LG", "RA", "LA", "RH", "LH", "SH",
-    "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8",
-}
 
 local function integer(value, fallback)
     local parsed = tonumber(value)
@@ -39,20 +35,11 @@ local function item_asset(name)
     return "data/global/items/" .. name .. ".dc6"
 end
 
-local function composite(component, appearance)
-    appearance = string.upper(appearance or "")
-    if appearance == "" then
-        return ""
-    end
-    component = string.upper(component or "")
-    for _, token in ipairs(component_tokens) do
-        if component == token then
-            return token .. "=" .. appearance
-        end
-    end
-    local index = tonumber(component)
-    local token = index and component_tokens[math.floor(index) + 1]
-    return token and token .. "=" .. appearance or ""
+-- Body layers only ship LIT, MED, and HVY art. Armor.txt names that class in
+-- Torso, Legs, rArm, and lArm. The graphic column is valid for helmets,
+-- shields, and weapons and is not a torso filename.
+local function armor_composite(row)
+    return appearance.armor_composite(row)
 end
 
 local function common(id, row)
@@ -86,8 +73,11 @@ local function weapon_items(items, weapons)
     end
     local inventory = common("fixture-short-sword", row)
     inventory.body_slots = "rarm,larm"
-    inventory.composite = composite(row.component, row.alternategfx)
-    inventory.weapon_class = string.upper(row.wclass or "")
+    inventory.composite = appearance.composite(
+        appearance.field(row, "component"),
+        appearance.field(row, "alternategfx", "alternateGfx")
+    )
+    inventory.weapon_class = string.upper(appearance.field(row, "wclass"))
     inventory.melee_range = 1 + integer(row.rangeadder)
     inventory.physical_min = integer(row.mindam) * 256
     inventory.physical_max = integer(row.maxdam) * 256
@@ -95,7 +85,7 @@ local function weapon_items(items, weapons)
     -- the opposite sign (Phase Blade -30 => attackrate +30).
     inventory.attack_rate = -integer(row.speed)
     inventory.melee_weapon_class = inventory.weapon_class
-    append(items, inventory, {container = "inventory"})
+    append(items, inventory, { container = "inventory", x = 0, y = 0 })
 
     local vendor = {}
     for key, value in pairs(inventory) do vendor[key] = value end
@@ -112,13 +102,32 @@ local function armor_items(items, armor)
     hireling.body_slots = "head"
     hireling.defense = integer(row.minac)
     hireling.speed_penalty = integer(row.speed)
-    hireling.composite = composite(row.component, row.alternategfx)
+    hireling.composite = armor_composite(row)
     append(items, hireling, {container = "hireling", slot = "head"})
 
     local vendor = {}
     for key, value in pairs(hireling) do vendor[key] = value end
     vendor.id = "fixture-vendor-cap"
     append(items, vendor, {container = "vendor", slot = "armo"})
+
+    -- A few player-pack pieces a Paladin hireling can wear. Missing workbook
+    -- rows are skipped so a partial record fixture still builds.
+    local pack = {
+        { id = "fixture-cap", code = "cap", slots = "head", x = 4, y = 0 },
+        { id = "fixture-quilted-armor", code = "qui", slots = "tors", x = 6, y = 0 },
+        { id = "fixture-buckler", code = "buc", slots = "larm", x = 8, y = 0 },
+    }
+    for _, entry in ipairs(pack) do
+        local row = armor[entry.code]
+        if row then
+            local piece = common(entry.id, row)
+            piece.body_slots = entry.slots
+            piece.defense = integer(row.minac)
+            piece.speed_penalty = integer(row.speed)
+            piece.composite = armor_composite(row)
+            append(items, piece, { container = "inventory", x = entry.x, y = entry.y })
+        end
+    end
 end
 
 local function misc_item(items, misc, id, code, placement, belt_eligible)

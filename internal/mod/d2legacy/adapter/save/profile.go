@@ -163,6 +163,10 @@ func validateProfile(profile Profile) error {
 			return fmt.Errorf("%w: duplicate character %q", ErrProfile, character.ID)
 		}
 
+		if err := ValidateCompanions(character.Companions); err != nil {
+			return err
+		}
+
 		identities[character.ID] = struct{}{}
 	}
 

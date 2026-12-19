@@ -94,5 +94,69 @@ return test.suite({
     tier = "fast",
     cases = {
         test.case("ground_animation_anchor_pickup_and_world_teardown", { test.run(ground_art_lifecycle) }),
+        test.case("a_broken_flippy_does_not_escape_the_ground_update", function(t)
+            t:run(function()
+                local component = function(values)
+                    return {
+                        get = function(_, name)
+                            return values[name]
+                        end,
+                    }
+                end
+                local entity = {
+                    id = function()
+                        return 7
+                    end,
+                }
+                test.mock_module("engine.ecs/v1", {
+                    query = function()
+                        return { entity }
+                    end,
+                    get = function(_, name)
+                        if name == "d2legacy.world.location" then
+                            return component({ level_id = 2 })
+                        end
+                        if name == "d2legacy.item.presentation" then
+                            return component({ world_dc6 = "data/global/items/flpssd.dc6", world_animated = true })
+                        end
+                        return component({ x = 10.25, y = 12.75 })
+                    end,
+                }, { "query", "get" })
+                test.mock_module("engine.render/v1", {
+                    create = function()
+                        return {
+                            set_visible = function() end,
+                            set_dc6_animation = function()
+                                error("dc6 animation has no visible frames")
+                            end,
+                            set_position = function() end,
+                            set_z = function() end,
+                            destroy = function() end,
+                        }
+                    end,
+                    preload = function()
+                        return 4
+                    end,
+                    preload_status = function()
+                        return { done = true, failed = 0 }
+                    end,
+                    preload_release = function() end,
+                }, { "create", "preload", "preload_status", "preload_release" })
+                test.unload_module("d2legacy.gameplay.ground_items")
+                local view = require("d2legacy.gameplay.ground_items").new({}, {
+                    canvas = function()
+                        return 800, 600
+                    end,
+                    subtile_to_pixel = function(_, x, y)
+                        return x, y
+                    end,
+                    entity_depth = function()
+                        return 3
+                    end,
+                }, 2, "units.pal")
+                view:update()
+                view:update()
+            end)
+        end),
     },
 })

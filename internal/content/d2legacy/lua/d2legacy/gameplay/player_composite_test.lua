@@ -17,12 +17,15 @@ local function install_render_fixture()
                     { type = "HD", weapon_class = "1ht" },
                     { type = "RA", weapon_class = "hth" },
                     { type = "RH", weapon_class = "hth" },
+                    { type = "TR", weapon_class = "hth" },
                 },
             }
         end,
         asset_exists = function(path)
             return path == "data/global/chars/AM/HD/AMHDLITWL1HT.dcc"
                 or path == "data/global/chars/AM/RA/AMRALITWLHTH.dcc"
+                or path == "data/global/chars/AM/RH/AMRHSSDWLHTH.dcc"
+                or path == "data/global/chars/AM/TR/AMTRLITWLHTH.dcc"
         end,
         animdata_info = function(key)
             test.assert(
@@ -91,6 +94,74 @@ local function assert_equipped_recipe(adapter)
         equipped.components.RH == "data/global/chars/AM/RH/AMRHSSDWLHTH.dcc",
         [=[equipped.components.RH == "data/global/chars/AM/RH/AMRHSSDWLHTH.dcc"]=]
     )
+end
+
+local function paladin_sword_uses_the_one_hand_swing_art()
+    test.mock_module("engine.render/v1", {
+        cof_info = function(path)
+            test.assert(path == "data/global/chars/PA/COF/PANU1HS.cof")
+            return {
+                directions = 16,
+                layers = {
+                    { type = "HD", weapon_class = "1hs" },
+                    { type = "TR", weapon_class = "1hs" },
+                    -- Paladin sword art ships only with the 1HS suffix. If the
+                    -- hand layer asks for another class, that file is absent.
+                    { type = "RH", weapon_class = "hth" },
+                    { type = "SH", weapon_class = "1hs" },
+                },
+            }
+        end,
+        asset_exists = function(path)
+            return path == "data/global/chars/PA/HD/PAHDLITNU1HS.dcc"
+                or path == "data/global/chars/PA/TR/PATRLITNU1HS.dcc"
+                or path == "data/global/chars/PA/RH/PARHSSDNU1HS.dcc"
+                or path == "data/global/chars/PA/SH/PASHBUCNU1HS.dcc"
+        end,
+        animdata_info = function()
+            return { speed = 256, frames = 8, events = {} }
+        end,
+    }, { "cof_info", "asset_exists", "animdata_info" })
+    test.unload_module("d2legacy.gameplay.player_composite")
+    local adapter = require("d2legacy.gameplay.player_composite")
+    local sword = fixtures.item({
+        container = "equipment",
+        slot = "rarm",
+        weapon_set = 0,
+        weapon_class = "1HS",
+        composite = "RH=SSD",
+    })
+    local shield = fixtures.item({
+        container = "equipment",
+        slot = "larm",
+        weapon_set = 0,
+        composite = "SH=BUC",
+    })
+    local equipped = adapter.resolve({
+        token = "PA",
+        mode = "NU",
+        weapon_class = "HTH",
+        palette = palette,
+        direction = 3,
+        class = "Paladin",
+        velocitypercent = 0,
+        item_fastermovevelocity = 0,
+    }, fixtures.equipment({ items = { sword, shield } }))
+    test.expect(equipped.cof):equals("data/global/chars/PA/COF/PANU1HS.cof")
+    test.expect(equipped.components.RH):equals("data/global/chars/PA/RH/PARHSSDNU1HS.dcc")
+    test.expect(equipped.components.SH):equals("data/global/chars/PA/SH/PASHBUCNU1HS.dcc")
+end
+
+local function missing_body_art_falls_back_to_light()
+    install_render_fixture()
+    local adapter = require("d2legacy.gameplay.player_composite")
+    local armor = fixtures.item({
+        container = "equipment",
+        slot = "tors",
+        composite = "TR=QLT",
+    })
+    local equipped = adapter.resolve(player_recipe(3), fixtures.equipment({ items = { armor } }))
+    test.expect(equipped.components.TR):equals("data/global/chars/AM/TR/AMTRLITWLHTH.dcc")
 end
 
 local function assert_playback_events(adapter)
@@ -191,6 +262,12 @@ return test.suite({
         }),
         test.case("movement_stats_not_integrated_distance_drive_animation_playback", {
             { run = movement_stats_not_integrated_distance_drive_animation_playback },
+        }),
+        test.case("missing_body_art_falls_back_to_light", {
+            { run = missing_body_art_falls_back_to_light },
+        }),
+        test.case("paladin_sword_uses_the_one_hand_swing_art", {
+            { run = paladin_sword_uses_the_one_hand_swing_art },
         }),
     },
 })

@@ -71,6 +71,7 @@ func run(
 		FixtureWorldLevel:      config.fixtureWorldLevel,
 		FixtureWorldSpawn:      config.fixtureWorldSpawn,
 		FixturePointerMove:     config.fixturePointerMove,
+		FixtureItemDrop:        config.fixtureItemDrop,
 		GameDifficulty:         config.gameDifficulty,
 		OutputPalette:          config.outputPalette,
 		PlayerProfilePath:      playerProfilePath,

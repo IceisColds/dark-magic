@@ -95,7 +95,8 @@ function M.apply_move(command)
         command.payload.place_held
     )
     local destination = command.payload.destination
-    placement.set(current, destination)
+    -- The world position stays fractional. Only the integer placement record is floored.
+    placement.set(current, placement.for_storage(destination))
     if destination.container == "world" then
         world.place(
             item_entity,

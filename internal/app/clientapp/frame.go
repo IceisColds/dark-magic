@@ -101,9 +101,14 @@ func (app *application) updateAndRenderScenes(
 // gameplay scene, never both accidentally.
 func (app *application) publishInput(frameContext context.Context) {
 	frame := app.input.Snapshot()
-	if app.pointerAcceptance != nil {
+	if app.pointerAcceptance != nil || app.itemDropAcceptance != nil {
 		x, y, present := app.controlledPlayerPosition()
-		frame = app.pointerAcceptance.Frame(frame, x, y, present)
+		if app.pointerAcceptance != nil {
+			frame = app.pointerAcceptance.Frame(frame, x, y, present)
+		}
+		if app.itemDropAcceptance != nil {
+			frame = app.itemDropAcceptance.Frame(frame, present)
+		}
 	}
 
 	frame.WorldSplit = float64(app.profile.Width) / 2

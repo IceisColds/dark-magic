@@ -201,6 +201,12 @@ function M.validate(layout, item_entity, item, destination, entities,
     if is_grid then return overlap end
 
     validate_named_slot(layout, item, destination)
+    -- World and cursor homes are not named slots. Two ground items both have an
+    -- empty slot string; treating that as one occupied well rejects every drop
+    -- after the first.
+    if destination.container == "world" or destination.container == "held" then
+        return nil
+    end
     local occupant = M.slot_occupant(
         item_entity,
         item,
@@ -209,6 +215,22 @@ function M.validate(layout, item_entity, item, destination, entities,
     )
     assert(not occupant or allow_one_overlap, "item slot is occupied")
     return occupant
+end
+
+-- World clicks are fractional subtiles. Placement x/y are integer grid fields,
+-- so a raw click must be stored as a whole cell or the component write fails
+-- the tick and the client treats that as a fatal scene error.
+function M.for_storage(destination)
+    if destination.container ~= "world" then
+        return destination
+    end
+    local stored = {}
+    for key, value in pairs(destination) do
+        stored[key] = value
+    end
+    stored.x = math.floor(destination.x)
+    stored.y = math.floor(destination.y)
+    return stored
 end
 
 function M.set(component, destination)

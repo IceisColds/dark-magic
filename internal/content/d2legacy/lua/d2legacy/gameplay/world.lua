@@ -223,12 +223,16 @@ function M.monster_snapshots()
         local facing = ecs.get(entity, "d2legacy.world.facing")
         local location = ecs.get(entity, "d2legacy.world.location")
         local ai = ecs.get(entity, "d2legacy.monster.ai")
+        local companion = ecs.get(entity, "d2legacy.companion")
+        local behavior = ai and ai:get("state") or ""
         local mode = appearance.mode
-        if mode ~= "DT" and ai and ai:get("state") == "attack" then
+        if mode ~= "DT" and behavior == "attack" then
             mode = "A1"
         elseif mode ~= "DT" and (velocity:get("x") ~= 0 or velocity:get("y") ~= 0) then
             mode = "WL"
         end
+        -- Paladin hirelings are drawn with the player composite, not a monster token.
+        if not companion then
         result[#result + 1] = {
             entity_id = entity:id(),
             spawn_id = identity.spawn_id,
@@ -247,6 +251,61 @@ function M.monster_snapshots()
             act = location:get("act"),
             level_id = location:get("level_id"),
         }
+        end
+    end
+    return result
+end
+
+-- Paladin hireling facts for the player-composite renderer.
+function M.hireling_snapshots()
+    local result = {}
+    for _, entity in ipairs(ecs.query({
+        all = { "d2legacy.companion", "d2legacy.world.position", "d2legacy.world.facing", "d2legacy.world.location" },
+        none = { "d2legacy.world.inactive" },
+    })) do
+        local sheet = ecs.get(entity, "d2legacy.companion")
+        if sheet:get("alive") then
+            local position = ecs.get(entity, "d2legacy.world.position")
+            local velocity = ecs.get(entity, "d2legacy.world.velocity")
+            local facing = ecs.get(entity, "d2legacy.world.facing")
+            local location = ecs.get(entity, "d2legacy.world.location")
+            local mode = "NU"
+            if sheet:get("state") == "attack" then
+                mode = "A1"
+            elseif velocity and (velocity:get("x") ~= 0 or velocity:get("y") ~= 0) then
+                mode = "WL"
+            end
+            local items = { active_weapon_set = 0, items = {} }
+            for _, item_entity in ipairs(ecs.query({ all = { "d2legacy.item.identity", "d2legacy.item.placement" } })) do
+                local item = ecs.get(item_entity, "d2legacy.item.identity")
+                local placed = ecs.get(item_entity, "d2legacy.item.placement")
+                local layout = item and ecs.get(item:get("owner"), "d2legacy.items.layout")
+                if layout and layout:get("owner") == sheet:get("durable_id") and placed:get("container") == "equipment" then
+                    local presentation = ecs.get(item_entity, "d2legacy.item.presentation")
+                    items.items[#items.items + 1] = {
+                        container = "equipment",
+                        slot = placed:get("slot"),
+                        weapon_set = placed:get("weapon_set"),
+                        weapon_class = presentation and presentation:get("weapon_class") or "",
+                        composite = presentation and presentation:get("composite") or "",
+                    }
+                end
+            end
+            result[#result + 1] = {
+                entity_id = entity:id(),
+                token = "PA",
+                class = "Paladin",
+                mode = mode,
+                weapon_class = "HTH",
+                palette = "data/global/Palette/units/pal.dat",
+                direction = facing:get("direction"),
+                direction_space = "semantic",
+                x = position:get("x"),
+                y = position:get("y"),
+                level_id = location:get("level_id"),
+                items = items,
+            }
+        end
     end
     return result
 end

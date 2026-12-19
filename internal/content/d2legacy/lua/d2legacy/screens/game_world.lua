@@ -477,6 +477,54 @@ local function retained_monster(self, key)
     return monster
 end
 
+local function update_hirelings(self, elapsed)
+    if not self.map or not self.world or not self.gameplay_world.hireling_snapshots then
+        return
+    end
+    self.hirelings = self.hirelings or {}
+    local visible = {}
+    for _, snapshot in ipairs(self.gameplay_world.hireling_snapshots()) do
+        if snapshot.level_id == self.world_level_id then
+            local key = tostring(snapshot.entity_id)
+            visible[key] = true
+            local actor = self.hirelings[key]
+            if not actor then
+                actor = { node = render.create("world", self.map.root) }
+                actor.node:set_visible(false)
+                self.hirelings[key] = actor
+            end
+            local composite = player_composite.resolve(snapshot, snapshot.items)
+            if not actor.playback or actor.playback.mode ~= composite.mode then
+                actor.playback = player_composite.new_playback(composite)
+            end
+            player_composite.advance(actor.playback, composite, elapsed)
+            if actor.key ~= composite.key then
+                actor.node:set_cof_animation(
+                    composite.cof,
+                    composite.palette,
+                    composite.direction,
+                    composite.components,
+                    "loop",
+                    composite.rate,
+                    actor.playback.seconds
+                )
+                actor.node:set_scale(screen.hero.scale, screen.hero.scale)
+                actor.node:set_visible(true)
+                actor.key = composite.key
+            end
+            local x, y = entity_pixel(self, snapshot.x, snapshot.y)
+            actor.node:set_position(x, y)
+            actor.node:set_z(entity_depth(self, snapshot.x, snapshot.y))
+        end
+    end
+    for key, actor in pairs(self.hirelings) do
+        if not visible[key] then
+            actor.node:destroy()
+            self.hirelings[key] = nil
+        end
+    end
+end
+
 local function update_players(self, elapsed)
     if not self.map or not self.world then
         return
@@ -994,6 +1042,9 @@ return {
         if render.assets_available() then
             update_monsters(self, elapsed)
             update_players(self, elapsed)
+            if self.gameplay_world.hireling_snapshots then
+                update_hirelings(self, elapsed)
+            end
             local missiles = self.gameplay_world.missile_snapshots()
             update_missiles(self, missiles)
             update_warps(self)
@@ -1059,6 +1110,38 @@ return {
         -- to find that entity and returns false instead of creating a fake duplicate.
         if not self.gameplay_world.bind(self.gameplay) then
             return
+        end
+
+        -- F7 spawns the companion. F8 gives it the nearest dropped item.
+        -- F10 drops a held or backpack item at the hero's feet. All three only
+        -- queue authoritative commands.
+        if input.pressed("companion_spawn") then
+            require("d2legacy.companions.api").spawn()
+        elseif input.pressed("companion_give") then
+            require("d2legacy.companions.api").give()
+        elseif input.pressed("hireling") then
+            scenes.toggle_overlay("hireling", "left")
+        elseif input.pressed("debug_drop_item") and self.items and self.gameplay.hero then
+            local snapshot = self.items.snapshot()
+            local chosen
+            for _, item in ipairs(snapshot and snapshot.items or {}) do
+                if item.container == "held" then
+                    chosen = item
+                    break
+                end
+            end
+            if not chosen then
+                for _, item in ipairs(snapshot and snapshot.items or {}) do
+                    if item.container == "inventory" then
+                        chosen = item
+                        break
+                    end
+                end
+            end
+            local drop_x, drop_y = self.gameplay_world.position(self.gameplay.hero)
+            if chosen and drop_x and drop_y then
+                self.items.move(chosen.id, { container = "world", x = drop_x, y = drop_y })
+            end
         end
 
         if render.assets_available() then
@@ -1283,6 +1366,28 @@ return {
         end
         local primary_pressed = input.pressed("pointer_primary")
         local primary_down = input.down("pointer_primary")
+        -- A cursor item is dropped by clicking the visible ground. The click is
+        -- pulled back to within drop reach of the hero so the authority accepts
+        -- it. Overlay halves and the belt sit outside `in_world`, so those
+        -- clicks still place or swap instead of dropping.
+        if self.__darkmagic_item_held and primary_pressed and self.player and self.world and self.items and in_world then
+            local drop_x, drop_y =
+                self.world:screen_to_subtile(pointer_x, pointer_y, camera_x, camera_y, target_x, target_y)
+            local reach = 3
+            local dx, dy = drop_x - hero_x, drop_y - hero_y
+            local distance = math.sqrt(dx * dx + dy * dy)
+            if distance > reach and distance > 0 then
+                drop_x = hero_x + dx * reach / distance
+                drop_y = hero_y + dy * reach / distance
+            end
+            local snapshot = self.items.snapshot()
+            for _, item in ipairs(snapshot and snapshot.items or {}) do
+                if item.container == "held" then
+                    self.items.move(item.id, { container = "world", x = drop_x, y = drop_y })
+                    break
+                end
+            end
+        end
         local held_skill_ready = update_held_skill_gate(self, "left", primary_pressed, primary_down)
         local stand_still = input.down("shift") or input.pressed("shift")
         if input.released("pointer_primary") or not primary_down then
